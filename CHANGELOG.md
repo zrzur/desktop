@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.3.2 (2026-11-28)
+
+Screen sharing on macOS: Zrzur's own picker whenever the app may record the screen, so a slow choice no longer ends in "Timeout starting video source"; the system picker stays the fallback. Only the app's own window can use the native bridge, safer links, the window opens 1280x720 centred (never off screen) with a real macOS menu, start-up timing in the log, autostart shows its real state, and the microphone, camera and audio-capture permission texts.
+
 ## Unreleased
 
 ## Zrzur Desktop 26.3.0 (2026-11-25)
