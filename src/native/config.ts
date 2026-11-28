@@ -4,6 +4,7 @@ import { ipcMain } from "electron";
 import Store from "electron-store";
 
 import { destroyDiscordRpc, initDiscordRpc } from "./discordRpc";
+import { fromApp } from "./ipcGuard";
 import { mainWindow } from "./window";
 
 const schema = {
@@ -264,9 +265,45 @@ ipcMain.on("configNow", (event) => {
       : null;
 });
 
-ipcMain.on("config", (_, newConfig: Partial<DesktopConfig>) => {
-  console.info("Received new configuration", newConfig);
-  Object.entries(newConfig).forEach(
-    ([key, value]) => (config[key as keyof DesktopConfig] = value as never),
-  );
+/** Settings the page may change, each a yes/no */
+const SWITCHES = [
+  "firstLaunch",
+  "customFrame",
+  "minimiseToTray",
+  "startMinimisedToTray",
+  "spellchecker",
+  "hardwareAcceleration",
+  "discordRpc",
+] as const;
+
+const finite = (n: unknown): n is number =>
+  typeof n === "number" && Number.isFinite(n);
+
+/** A window place the page sends: numbers in a sane range, nothing else */
+function windowStateOf(value: unknown): DesktopConfig["windowState"] | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const v = value as Record<string, unknown>;
+  if (![v.x, v.y, v.width, v.height].every(finite)) return undefined;
+  if (typeof v.isMaximised !== "boolean") return undefined;
+  const [x, y, width, height] = [v.x, v.y, v.width, v.height] as number[];
+  if (width < 200 || height < 200 || width > 20000 || height > 20000) return undefined;
+  if (Math.abs(x) > 50000 || Math.abs(y) > 50000) return undefined;
+  return { x, y, width, height, isMaximised: v.isMaximised };
+}
+
+// only the app's own window may change settings, and only the known ones
+ipcMain.on("config", (event, newConfig: unknown) => {
+  if (!fromApp(event) || !newConfig || typeof newConfig !== "object") return;
+  for (const [key, value] of Object.entries(newConfig)) {
+    if ((SWITCHES as readonly string[]).includes(key)) {
+      if (typeof value === "boolean")
+        (config as unknown as Record<string, boolean>)[key] = value;
+    } else if (key === "language") {
+      if (typeof value === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(value))
+        config.language = value;
+    } else if (key === "windowState") {
+      const state = windowStateOf(value);
+      if (state) config.windowState = state;
+    }
+  }
 });
