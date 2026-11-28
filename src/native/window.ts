@@ -10,6 +10,7 @@ import {
   nativeImage,
   screen,
   session,
+  systemPreferences,
 } from "electron";
 
 import windowIconAsset from "../../assets/desktop/icon.png?asset";
@@ -307,7 +308,7 @@ export function createMainWindow(
           callback(null);
         });
     },
-    { useSystemPicker: true },
+    { useSystemPicker: useSystemPicker() },
   );
 
   // push world events to the window
@@ -336,6 +337,27 @@ export function createMainWindow(
 
   // let i = 0;
   // setInterval(() => setBadgeCount((++i % 30) + 1), 1000);
+}
+
+/**
+ * Which picker asks what to share. Zrzur's own (screens and windows with
+ * previews, quality, what is shown) whenever the system lets the app list
+ * them. On macOS that needs "Screen & System Audio Recording": without it
+ * the list cannot be read, and the system's own picker (macOS 15+) asks
+ * instead, which needs no permission. Read once per start: macOS applies a
+ * new permission only after the app is reopened.
+ *
+ * The system picker is the fallback, not the default: the page's capture
+ * starts its 10-second start-up clock before the person has chosen there,
+ * and a slower choice ended in "Timeout starting video source".
+ */
+function useSystemPicker() {
+  if (process.platform !== "darwin") return false;
+  try {
+    return systemPreferences.getMediaAccessStatus("screen") !== "granted";
+  } catch {
+    return true;
+  }
 }
 
 /** Loads the app page into the main window (once) */
