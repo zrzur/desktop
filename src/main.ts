@@ -115,6 +115,7 @@ app.on("open-url", (event, link) => {
 if (acquiredLock) {
   // create and configure the app when electron is ready
   app.on("ready", () => {
+    console.info(`[startup] Electron ready at ${Math.round(process.uptime() * 1000)} ms`);
     // About panel links to the source of this exact build
     app.setAboutPanelOptions(aboutPanelOptions());
     // the menu bar on macOS (Edit's copy and paste, no developer tools)

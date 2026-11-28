@@ -151,6 +151,13 @@ const config: ForgeConfig = {
     },
     // icon.ico (Windows), icon.icns (macOS), icon.png: the Zrzur logo B, from the delivered package
     icon: `${ASSET_DIR}/icon`,
+    // what macOS shows when Zrzur first asks for the microphone, the camera
+    // or the computer's sound (a screen share with audio)
+    extendInfo: {
+      NSMicrophoneUsageDescription: "Zrzur uses your microphone for calls and voice rooms.",
+      NSCameraUsageDescription: "Zrzur uses your camera for video calls.",
+      NSAudioCaptureUsageDescription: "Zrzur captures your computer's sound when you share your screen with audio.",
+    },
   },
   rebuildConfig: {},
   makers,

@@ -54,8 +54,12 @@ let revealed = false;
 let pageReady = false;
 let whenPageReady: (() => void) | undefined;
 
+/** Milliseconds since the app process started, for the start-up timing line */
+export const sinceStart = () => Math.round(process.uptime() * 1000);
+
 function markPageReady() {
   if (pageReady) return;
+  console.info(`[startup] first paint at ${sinceStart()} ms`);
   pageReady = true;
   whenPageReady?.();
   whenPageReady = undefined;
@@ -336,6 +340,10 @@ export function createMainWindow(
 
 /** Loads the app page into the main window (once) */
 export function loadMainWindow(startPath?: string) {
+  console.info(`[startup] page asked for at ${sinceStart()} ms`);
+  mainWindow.webContents.once("did-finish-load", () =>
+    console.info(`[startup] page loaded at ${sinceStart()} ms`),
+  );
   // never wait longer than this for a first paint
   setTimeout(markPageReady, 10_000);
   mainWindow.loadURL(appPageUrl(startPath)).catch(() => markPageReady());
