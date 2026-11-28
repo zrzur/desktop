@@ -1001,7 +1001,8 @@ export function initActivity() {
     return addable();
   });
 
-  ipcMain.handle(
+  // through the same guard as the others: only the app's own window
+  handle(
     "activityAdd",
     async (_event, pid: unknown, name: unknown, kind: unknown) => {
       const kinds: DetectableKind[] = ["Playing", "Using", "Listening", "Watching"];

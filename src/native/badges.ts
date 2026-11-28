@@ -1,4 +1,5 @@
 import dbus from "@homebridge/dbus-native";
+import { fromApp } from "./ipcGuard";
 
 import { NativeImage, app, ipcMain, nativeImage } from "electron";
 
@@ -76,4 +77,8 @@ export async function setBadgeCount(count: number) {
   }
 }
 
-ipcMain.on("setBadgeCount", (_event, count: number) => setBadgeCount(count));
+ipcMain.on("setBadgeCount", (event, count: unknown) => {
+  // only the app's window, and only a whole count the badge files cover
+  if (!fromApp(event) || typeof count !== "number" || !Number.isInteger(count) || count < -1 || count > 100000) return;
+  void setBadgeCount(count);
+});

@@ -20,6 +20,7 @@ import { shellLanguage } from "./locale";
 import { THUMBNAIL_SIZE, describeSources } from "./screenSources";
 import { shellString } from "./startup/startupStrings";
 import { updateTrayMenu } from "./tray";
+import { fromApp } from "./ipcGuard";
 import { installUnreachablePage } from "./unreachable";
 
 // global reference to main window
@@ -30,8 +31,10 @@ declare const __ZRZUR_APP_URL__: string;
 export const BUILD_URL = new URL(
   resolveApplicationUrl({
     packaged: app.isPackaged,
-    commandLine: app.commandLine.getSwitchValue("force-server"),
-    environment: process.env.ZRZUR_DESKTOP_URL,
+    // another server is for development builds only: an installed app
+    // never gives its native bridge to a page someone else chose
+    commandLine: app.isPackaged ? undefined : app.commandLine.getSwitchValue("force-server"),
+    environment: app.isPackaged ? undefined : process.env.ZRZUR_DESKTOP_URL,
     bundled: typeof __ZRZUR_APP_URL__ === "string" ? __ZRZUR_APP_URL__ : "",
   }),
 );
@@ -177,19 +180,19 @@ export function createMainWindow(
 
   // rebind zoom controls to be more sensible
   mainWindow.webContents.on("before-input-event", (event, input) => {
-    if (input.control && (input.key === "=" || input.key === "+")) {
+    if ((input.control || input.meta) && (input.key === "=" || input.key === "+")) {
       // zoom in (+)
       event.preventDefault();
       mainWindow.webContents.setZoomLevel(
         mainWindow.webContents.getZoomLevel() + 1,
       );
-    } else if (input.control && input.key === "-") {
+    } else if ((input.control || input.meta) && input.key === "-") {
       // zoom out (-)
       event.preventDefault();
       mainWindow.webContents.setZoomLevel(
         mainWindow.webContents.getZoomLevel() - 1,
       );
-    } else if (input.control && input.key === "0") {
+    } else if ((input.control || input.meta) && input.key === "0") {
       // reset zoom to default.
       event.preventDefault();
       mainWindow.webContents.setZoomLevel(0);
@@ -307,11 +310,14 @@ export function createMainWindow(
   );
 
   // push world events to the window
-  ipcMain.on("minimise", () => mainWindow.minimize());
-  ipcMain.on("maximise", () =>
-    mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize(),
-  );
-  ipcMain.on("close", () => mainWindow.close());
+  // only the app's own page may move its window
+  ipcMain.on("minimise", (event) => fromApp(event) && mainWindow.minimize());
+  ipcMain.on("maximise", (event) => {
+    if (!fromApp(event)) return;
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+  });
+  ipcMain.on("close", (event) => fromApp(event) && mainWindow.close());
   // a call rings: the taskbar button flashes until the window is used (or
   // the ringing stops); a focused window does not flash
   ipcMain.on("callAttention", (event, on: unknown) => {

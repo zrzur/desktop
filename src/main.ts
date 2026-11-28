@@ -213,7 +213,14 @@ if (acquiredLock) {
     // (Settings → Connections) opens in its own window instead
     contents.on("will-navigate", (event, navigationUrl) => {
       if (isSignIn()) return;
-      if (new URL(navigationUrl).origin !== BUILD_URL.origin) {
+      let origin: string;
+      try {
+        origin = new URL(navigationUrl).origin;
+      } catch {
+        event.preventDefault();
+        return;
+      }
+      if (origin !== BUILD_URL.origin) {
         event.preventDefault();
         if (isSignInStart(navigationUrl) && mainWindow) {
           openSignInWindow(navigationUrl, mainWindow, BUILD_URL.origin);
@@ -224,27 +231,46 @@ if (acquiredLock) {
     // a server-side redirect must not move the app window to another site
     contents.on("will-redirect", (details) => {
       if (isSignIn()) return;
-      if (
-        details.isMainFrame &&
-        new URL(details.url).origin !== BUILD_URL.origin
-      ) {
-        details.preventDefault();
+      if (!details.isMainFrame) return;
+      let origin = "";
+      try {
+        origin = new URL(details.url).origin;
+      } catch {
+        // an address that can't be read goes nowhere
       }
+      if (origin !== BUILD_URL.origin) details.preventDefault();
     });
 
     // handle links externally
+    // links open outside the app; a page of the app itself opens in the app
     contents.setWindowOpenHandler(({ url }) => {
-      if (
-        url.startsWith("http:") ||
-        url.startsWith("https:") ||
-        url.startsWith("mailto:")
-      ) {
+      let parsed: URL;
+      try {
+        parsed = new URL(url);
+      } catch {
+        return { action: "deny" };
+      }
+      if (parsed.username || parsed.password) return { action: "deny" };
+      if (parsed.origin === BUILD_URL.origin && mainWindow && !mainWindow.isDestroyed()) {
+        setImmediate(() => mainWindow.loadURL(parsed.toString()));
+        return { action: "deny" };
+      }
+      if (["https:", "http:", "mailto:"].includes(parsed.protocol)) {
         setImmediate(() => {
-          shell.openExternal(url);
+          shell.openExternal(parsed.toString());
         });
       }
-
       return { action: "deny" };
+    });
+
+    // a page that crashed comes back on its own, once a minute at most
+    let lastCrash = 0;
+    contents.on("render-process-gone", (_event, details) => {
+      if (isSignIn() || details.reason === "clean-exit") return;
+      console.error("The page stopped:", details.reason);
+      if (Date.now() - lastCrash < 60_000) return;
+      lastCrash = Date.now();
+      setTimeout(() => !contents.isDestroyed() && contents.reload(), 1000);
     });
   });
 } else {
