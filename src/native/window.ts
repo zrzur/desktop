@@ -8,7 +8,9 @@ import {
   desktopCapturer,
   ipcMain,
   nativeImage,
+  screen,
   session,
+  systemPreferences,
 } from "electron";
 
 import windowIconAsset from "../../assets/desktop/icon.png?asset";
@@ -20,6 +22,8 @@ import { shellLanguage } from "./locale";
 import { THUMBNAIL_SIZE, describeSources } from "./screenSources";
 import { shellString } from "./startup/startupStrings";
 import { updateTrayMenu } from "./tray";
+import { fromApp } from "./ipcGuard";
+import { placeWindow } from "./windowPlace";
 import { installUnreachablePage } from "./unreachable";
 
 // global reference to main window
@@ -30,8 +34,10 @@ declare const __ZRZUR_APP_URL__: string;
 export const BUILD_URL = new URL(
   resolveApplicationUrl({
     packaged: app.isPackaged,
-    commandLine: app.commandLine.getSwitchValue("force-server"),
-    environment: process.env.ZRZUR_DESKTOP_URL,
+    // another server is for development builds only: an installed app
+    // never gives its native bridge to a page someone else chose
+    commandLine: app.isPackaged ? undefined : app.commandLine.getSwitchValue("force-server"),
+    environment: app.isPackaged ? undefined : process.env.ZRZUR_DESKTOP_URL,
     bundled: typeof __ZRZUR_APP_URL__ === "string" ? __ZRZUR_APP_URL__ : "",
   }),
 );
@@ -49,8 +55,12 @@ let revealed = false;
 let pageReady = false;
 let whenPageReady: (() => void) | undefined;
 
+/** Milliseconds since the app process started, for the start-up timing line */
+export const sinceStart = () => Math.round(process.uptime() * 1000);
+
 function markPageReady() {
   if (pageReady) return;
+  console.info(`[startup] first paint at ${sinceStart()} ms`);
   pageReady = true;
   whenPageReady?.();
   whenPageReady = undefined;
@@ -90,11 +100,22 @@ export function createMainWindow(
   const isMacOS = process.platform === "darwin";
 
   // create the window
+  // where and how big: the size and place it had, when that still fits on
+  // a screen; else 1280×720 in the middle of the main screen (smaller on a
+  // small one). Never smaller than 940×500, the narrowest the app's three
+  // columns fit in, unless the screen itself is smaller.
+  const place = placeWindow(
+    config.windowState,
+    screen.getAllDisplays().map((d) => d.workArea),
+    screen.getPrimaryDisplay().workArea,
+  );
   mainWindow = new BrowserWindow({
-    minWidth: 300,
-    minHeight: 300,
-    width: 1280,
-    height: 720,
+    minWidth: place.minWidth,
+    minHeight: place.minHeight,
+    width: place.width,
+    height: place.height,
+    x: place.x,
+    y: place.y,
     // the app's own ground (--surface-frame), so no other colour flashes
     backgroundColor: "#0D0E16",
     frame: isMacOS ? true : !config.customFrame,
@@ -117,22 +138,6 @@ export function createMainWindow(
 
   // hide the options
   mainWindow.setMenu(null);
-
-  // restore last position if it was moved previously
-  if (config.windowState.x > 0 || config.windowState.y > 0) {
-    mainWindow.setPosition(
-      config.windowState.x ?? 0,
-      config.windowState.y ?? 0,
-    );
-  }
-
-  // restore last size if it was resized previously
-  if (config.windowState.width > 0 && config.windowState.height > 0) {
-    mainWindow.setSize(
-      config.windowState.width ?? 1280,
-      config.windowState.height ?? 720,
-    );
-  }
 
   // first paint is ready
   mainWindow.once("ready-to-show", markPageReady);
@@ -177,19 +182,19 @@ export function createMainWindow(
 
   // rebind zoom controls to be more sensible
   mainWindow.webContents.on("before-input-event", (event, input) => {
-    if (input.control && (input.key === "=" || input.key === "+")) {
+    if ((input.control || input.meta) && (input.key === "=" || input.key === "+")) {
       // zoom in (+)
       event.preventDefault();
       mainWindow.webContents.setZoomLevel(
         mainWindow.webContents.getZoomLevel() + 1,
       );
-    } else if (input.control && input.key === "-") {
+    } else if ((input.control || input.meta) && input.key === "-") {
       // zoom out (-)
       event.preventDefault();
       mainWindow.webContents.setZoomLevel(
         mainWindow.webContents.getZoomLevel() - 1,
       );
-    } else if (input.control && input.key === "0") {
+    } else if ((input.control || input.meta) && input.key === "0") {
       // reset zoom to default.
       event.preventDefault();
       mainWindow.webContents.setZoomLevel(0);
@@ -303,15 +308,18 @@ export function createMainWindow(
           callback(null);
         });
     },
-    { useSystemPicker: true },
+    { useSystemPicker: useSystemPicker() },
   );
 
   // push world events to the window
-  ipcMain.on("minimise", () => mainWindow.minimize());
-  ipcMain.on("maximise", () =>
-    mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize(),
-  );
-  ipcMain.on("close", () => mainWindow.close());
+  // only the app's own page may move its window
+  ipcMain.on("minimise", (event) => fromApp(event) && mainWindow.minimize());
+  ipcMain.on("maximise", (event) => {
+    if (!fromApp(event)) return;
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+  });
+  ipcMain.on("close", (event) => fromApp(event) && mainWindow.close());
   // a call rings: the taskbar button flashes until the window is used (or
   // the ringing stops); a focused window does not flash
   ipcMain.on("callAttention", (event, on: unknown) => {
@@ -331,8 +339,33 @@ export function createMainWindow(
   // setInterval(() => setBadgeCount((++i % 30) + 1), 1000);
 }
 
+/**
+ * Which picker asks what to share. Zrzur's own (screens and windows with
+ * previews, quality, what is shown) whenever the system lets the app list
+ * them. On macOS that needs "Screen & System Audio Recording": without it
+ * the list cannot be read, and the system's own picker (macOS 15+) asks
+ * instead, which needs no permission. Read once per start: macOS applies a
+ * new permission only after the app is reopened.
+ *
+ * The system picker is the fallback, not the default: the page's capture
+ * starts its 10-second start-up clock before the person has chosen there,
+ * and a slower choice ended in "Timeout starting video source".
+ */
+function useSystemPicker() {
+  if (process.platform !== "darwin") return false;
+  try {
+    return systemPreferences.getMediaAccessStatus("screen") !== "granted";
+  } catch {
+    return true;
+  }
+}
+
 /** Loads the app page into the main window (once) */
 export function loadMainWindow(startPath?: string) {
+  console.info(`[startup] page asked for at ${sinceStart()} ms`);
+  mainWindow.webContents.once("did-finish-load", () =>
+    console.info(`[startup] page loaded at ${sinceStart()} ms`),
+  );
   // never wait longer than this for a first paint
   setTimeout(markPageReady, 10_000);
   mainWindow.loadURL(appPageUrl(startPath)).catch(() => markPageReady());
