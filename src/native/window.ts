@@ -8,6 +8,7 @@ import {
   desktopCapturer,
   ipcMain,
   nativeImage,
+  screen,
   session,
 } from "electron";
 
@@ -21,6 +22,7 @@ import { THUMBNAIL_SIZE, describeSources } from "./screenSources";
 import { shellString } from "./startup/startupStrings";
 import { updateTrayMenu } from "./tray";
 import { fromApp } from "./ipcGuard";
+import { placeWindow } from "./windowPlace";
 import { installUnreachablePage } from "./unreachable";
 
 // global reference to main window
@@ -93,11 +95,22 @@ export function createMainWindow(
   const isMacOS = process.platform === "darwin";
 
   // create the window
+  // where and how big: the size and place it had, when that still fits on
+  // a screen; else 1280×720 in the middle of the main screen (smaller on a
+  // small one). Never smaller than 940×500, the narrowest the app's three
+  // columns fit in, unless the screen itself is smaller.
+  const place = placeWindow(
+    config.windowState,
+    screen.getAllDisplays().map((d) => d.workArea),
+    screen.getPrimaryDisplay().workArea,
+  );
   mainWindow = new BrowserWindow({
-    minWidth: 300,
-    minHeight: 300,
-    width: 1280,
-    height: 720,
+    minWidth: place.minWidth,
+    minHeight: place.minHeight,
+    width: place.width,
+    height: place.height,
+    x: place.x,
+    y: place.y,
     // the app's own ground (--surface-frame), so no other colour flashes
     backgroundColor: "#0D0E16",
     frame: isMacOS ? true : !config.customFrame,
@@ -120,22 +133,6 @@ export function createMainWindow(
 
   // hide the options
   mainWindow.setMenu(null);
-
-  // restore last position if it was moved previously
-  if (config.windowState.x > 0 || config.windowState.y > 0) {
-    mainWindow.setPosition(
-      config.windowState.x ?? 0,
-      config.windowState.y ?? 0,
-    );
-  }
-
-  // restore last size if it was resized previously
-  if (config.windowState.width > 0 && config.windowState.height > 0) {
-    mainWindow.setSize(
-      config.windowState.width ?? 1280,
-      config.windowState.height ?? 720,
-    );
-  }
 
   // first paint is ready
   mainWindow.once("ready-to-show", markPageReady);

@@ -4,6 +4,7 @@ import path from "node:path";
 import { BrowserWindow, app, shell } from "electron";
 import started from "electron-squirrel-startup";
 
+import { installAppMenu } from "./native/appMenu";
 import { initAutoLaunch } from "./native/autoLaunch";
 import { aboutPanelOptions } from "./native/buildInfo";
 import { config } from "./native/config";
@@ -116,6 +117,8 @@ if (acquiredLock) {
   app.on("ready", () => {
     // About panel links to the source of this exact build
     app.setAboutPanelOptions(aboutPanelOptions());
+    // the menu bar on macOS (Edit's copy and paste, no developer tools)
+    installAppMenu();
     // device permissions for the app origin only (never plugin frames)
     installFrameGuard();
 
