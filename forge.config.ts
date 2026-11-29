@@ -136,6 +136,8 @@ const makers: ForgeConfig["makers"] = [
       productName: STRINGS.name,
       productDescription: STRINGS.description,
       runtimeVersion: "25.08",
+      // the Electron base app has a branch per runtime, there is no "stable"
+      baseVersion: "25.08",
       icon: {
         "16x16": `${ASSET_DIR}/hicolor/16x16.png`,
         "32x32": `${ASSET_DIR}/hicolor/32x32.png`,
@@ -144,7 +146,9 @@ const makers: ForgeConfig["makers"] = [
         "256x256": `${ASSET_DIR}/hicolor/256x256.png`,
         "512x512": `${ASSET_DIR}/hicolor/512x512.png`,
       } as unknown,
-      categories: ["Network"],
+      categories: ["Network", "Chat"],
+      // zrzur:// links open the app, as with the deb and rpm packages
+      mimeType: [`x-scheme-handler/${linkScheme}`],
       modules: [
         {
           name: "zypak",

@@ -3,7 +3,8 @@ name: Desktop builds
 # and keeps the files as workflow artifacts. Nothing is published or uploaded
 # anywhere else; a maintainer downloads, tests and hosts them by hand.
 # The macOS build is not signed or notarised yet: macOS asks before the first open.
-# Files: Windows Setup.exe (Squirrel), macOS .dmg and .zip, Linux .deb, .rpm and .zip.
+# Files: Windows Setup.exe (Squirrel), macOS .dmg and .zip, Linux .deb, .rpm,
+# .flatpak, .AppImage and .zip.
 on:
   workflow_dispatch:
   # a manual run needs the file on main; until then a change to this file on
@@ -12,6 +13,7 @@ on:
     branches: [beta]
     paths:
       - .github/workflows/desktop-builds.yml
+      - .github/build/**
       - forge.config.ts
       - package.json
       - pnpm-lock.yaml
@@ -113,13 +115,36 @@ jobs:
           test -f "$mnt/.DS_Store"
           test -f "$mnt/.VolumeIcon.icns"
           codesign --verify --deep --strict --verbose=2 "$mnt/Zrzur.app"
+      # Flatpak from the app just packaged: the Freedesktop 25.08 runtime and
+      # the Electron base app come from Flathub, zypak is built from its tag
+      - name: Linux Flatpak
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y flatpak flatpak-builder elfutils
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub \
+            org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 \
+            org.electronjs.Electron2.BaseApp//25.08
+          pnpm exec electron-forge make --skip-package --arch=${{ matrix.arch }} --targets @electron-forge/maker-flatpak
+      # the packaged app, for the AppImage job below
+      - name: Linux app folder for the AppImage
+        if: runner.os == 'Linux'
+        run: tar -czf Zrzur.tar.gz -C out/Zrzur-linux-${{ matrix.arch }} .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          name: zrzur-desktop-linux-app-${{ matrix.arch }}
+          path: Zrzur.tar.gz
+          if-no-files-found: error
+          retention-days: 1
       - name: Checksums
         shell: bash
         run: |
           cd out/make
           # sha256sum on Windows and Linux, shasum on macOS
           if command -v sha256sum >/dev/null; then sum="sha256sum"; else sum="shasum -a 256"; fi
-          find . -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.nupkg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' \) -print0 \
+          find . -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.nupkg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' -o -name '*.flatpak' \) -print0 \
             | xargs -0 $sum | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -130,6 +155,44 @@ jobs:
             out/make/**/*.deb
             out/make/**/*.rpm
             out/make/**/*.dmg
+            out/make/**/*.flatpak
             out/make/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  # AppImage: the Linux app folder from the build above, with its libraries
+  # bundled by the Anylinux tools (pkgforge-dev) in their Arch container, then
+  # started for a few seconds as a test
+  appimage:
+    name: Linux AppImage x64
+    needs: build
+    runs-on: ubuntu-latest
+    container: ghcr.io/pkgforge-dev/archlinux:v2026.11.13
+    steps:
+      - uses: pkgforge-dev/anylinux-setup-action@ba7321e11074f9e387a0634e653d09b115d576cd # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Packaging dependencies
+        run: /bin/sh ./.github/build/appimage/get-dependencies.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: zrzur-desktop-linux-app-x64
+          path: /tmp/zrzur
+      - name: Unpack the app
+        run: |
+          BUILD_VERSION=$(jq -r .version package.json)
+          export BUILD_VERSION
+          /bin/sh ./.github/build/appimage/extract-artifact.sh
+      - name: Make and test the AppImage
+        run: /bin/sh ./.github/build/appimage/make-appimage.sh
+      - name: Checksums
+        run: cd dist && sha256sum *.AppImage | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zrzur-desktop-Linux-x64-AppImage
+          path: |
+            dist/*.AppImage
+            dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14

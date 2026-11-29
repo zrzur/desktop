@@ -78,3 +78,35 @@ test("CI builds and keeps the disk image and the rpm", () => {
     assert.match(ci, new RegExp(`out/make/\\*\\*/\\*\\.${ext}`), `uploads .${ext}`);
   assert.match(ci, /hdiutil attach "\$dmg"/);
 });
+
+test("Flatpak: base app on the runtime's branch, its desktop id, zrzur:// links", () => {
+  const flatpak = forge.makers.find((m) => m.name === "flatpak");
+  assert.ok(flatpak, "the Flatpak maker is configured");
+  const opts = flatpak.configOrConfigFetcher.options;
+  // Flathub has no current "stable" branch of the Electron base app
+  assert.equal(opts.baseVersion, opts.runtimeVersion);
+  // the entry is installed as <id>.desktop (src/native/desktopName.ts)
+  assert.equal(opts.id, "cc.zrzur.ZrzurDesktop");
+  const deb = maker("@electron-forge/maker-deb").config.options;
+  assert.deepEqual(opts.mimeType, deb.mimeType);
+});
+
+test("AppImage: its entry, its icon by the entry's name, no dead update feed", () => {
+  const dir = new URL("../.github/build/appimage/", import.meta.url);
+  const script = readFileSync(new URL("make-appimage.sh", dir), "utf8");
+  assert.match(script, /cp -v \.\/cc\.zrzur\.ZrzurDesktop\.desktop \.\/AppDir\//);
+  assert.match(script, /\.\/AppDir\/cc\.zrzur\.ZrzurDesktop\.svg/);
+  assert.doesNotMatch(script, /^export (UPINFO|ADD_HOOKS)/m);
+  const entry = readFileSync(new URL("../cc.zrzur.ZrzurDesktop.desktop", import.meta.url), "utf8");
+  assert.match(entry, /^Icon=cc\.zrzur\.ZrzurDesktop$/m);
+  assert.match(entry, /^Exec=zrzur-desktop %u$/m);
+
+  const ci = readFileSync(new URL("../.github/workflows/desktop-builds.yml", import.meta.url), "utf8");
+  // pinned container and setup action, fed by the Linux build's app folder
+  assert.match(ci, /container: ghcr\.io\/pkgforge-dev\/archlinux:v\d{4}\.\d{2}\.\d{2}\n/);
+  assert.match(ci, /anylinux-setup-action@[0-9a-f]{40} /);
+  assert.match(ci, /name: zrzur-desktop-linux-app-x64/);
+  assert.match(ci, /make-appimage\.sh/);
+  assert.match(ci, /--targets @electron-forge\/maker-flatpak/);
+  assert.match(ci, /out\/make\/\*\*\/\*\.flatpak/);
+});
