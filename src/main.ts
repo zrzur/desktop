@@ -8,6 +8,7 @@ import { initActivity } from "./native/activity";
 import { installAppMenu } from "./native/appMenu";
 import { initAutoLaunch } from "./native/autoLaunch";
 import "./native/badges";
+import { linuxDesktopName } from "./native/desktopName";
 import { aboutPanelOptions } from "./native/buildInfo";
 import { config } from "./native/config";
 import {
@@ -77,6 +78,17 @@ if (process.platform === "win32") {
       ? "com.squirrel.zrzur_desktop.zrzur-desktop"
       : process.execPath,
   );
+}
+
+// Linux: the desktop entry the system knows this app by. It names the
+// app in notifications and carries the launcher's unread count, and it
+// differs per package: Flatpak and AppImage ship cc.zrzur.ZrzurDesktop,
+// the Debian package zrzur-desktop. The app always called itself
+// zrzur-desktop, so in Flatpak and AppImage its notifications came
+// without its icon and its count went nowhere (owner, 2026-11-29).
+// Before any window, so the window is tied to the entry from the start.
+if (process.platform === "linux") {
+  app.setDesktopName(linuxDesktopName(process.env));
 }
 
 // disable hw-accel if so requested

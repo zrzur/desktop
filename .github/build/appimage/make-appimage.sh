@@ -10,6 +10,8 @@ export UPINFO="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}
 
 cp -v ./assets/desktop/icon.svg ./AppDir/.DirIcon
 cp -v ./assets/desktop/icon.svg ./AppDir/
+# the desktop entry names its icon cc.zrzur.ZrzurDesktop: the file must too
+cp -v ./assets/desktop/icon.svg ./AppDir/cc.zrzur.ZrzurDesktop.svg
 cp -v ./cc.zrzur.ZrzurDesktop.desktop ./AppDir/
 
 # Deploy dependencies
