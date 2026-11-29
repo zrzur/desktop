@@ -28,8 +28,8 @@
     },
     {
       "path": ".github/build/appimage/make-appimage.sh",
-      "sha256": "9b0e7d40f2d51aee2be2e57b15277553687f1430f27f1aaddaec9832ed3c98e6",
-      "bytes": 631,
+      "sha256": "d84d5e04ef4147e05542821e7cbe682816a5608af50ae704c1c259019f8bcf70",
+      "bytes": 774,
       "category": "reviewed-build-and-ci"
     },
     {
@@ -514,8 +514,8 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "f8ed6940e103fd217ca99427fb2fe0a6d7c46c713fff218dbf0df78cecb615ed",
-      "bytes": 9517,
+      "sha256": "54a43ed3efd0c0eee18f1e7b7a119bfdbd6029c0cccb1cbe943974deb016ad63",
+      "bytes": 10157,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -606,6 +606,12 @@
       "path": "src/native/deepLink.ts",
       "sha256": "390bdfaa48c86050f16a9e0d1c9f49e74d6637ec376f6a3bf5c11543803035a4",
       "bytes": 2430,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/native/desktopName.ts",
+      "sha256": "2cb6256e5f6347e3944dbdebd68db69a7b0a95563010231624175f7b92732eea",
+      "bytes": 440,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -822,6 +828,12 @@
       "path": "test/deepLink.test.mjs",
       "sha256": "ab4df329d32125266b1f2881d221f0a605d743e379412b30cf5f4f7900e0977c",
       "bytes": 1989,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
+      "path": "test/desktopName.test.mjs",
+      "sha256": "49d317a6e0bb0646acd94879ab913a929c1fbd44771e5dd478ffdb9e8898c01b",
+      "bytes": 1451,
       "category": "synthetic-test-source-or-fixture"
     },
     {
