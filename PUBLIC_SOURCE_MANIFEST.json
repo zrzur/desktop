@@ -28,8 +28,8 @@
     },
     {
       "path": ".github/build/appimage/make-appimage.sh",
-      "sha256": "9b0e7d40f2d51aee2be2e57b15277553687f1430f27f1aaddaec9832ed3c98e6",
-      "bytes": 631,
+      "sha256": "6d706ac7ffceed2593f38a8200223ec34e86ca0d566c9de31d5627405064946f",
+      "bytes": 761,
       "category": "reviewed-build-and-ci"
     },
     {
@@ -46,8 +46,8 @@
     },
     {
       "path": ".github/workflows/desktop-builds.yml",
-      "sha256": "0f0d7e7ff9416508774372a658eedb59fc64a7155fa63a399721870eb071a4b3",
-      "bytes": 5658,
+      "sha256": "fc009ab3645775fc916ac228124d63d5d029ae2e01011de7025cff39753bfd63",
+      "bytes": 8534,
       "category": "reviewed-build-and-ci"
     },
     {
@@ -406,8 +406,8 @@
     },
     {
       "path": "forge.config.ts",
-      "sha256": "f229c7262acb0a9ec9a543e44918dca58310e6e06672091264fc931dcbb73839",
-      "bytes": 12329,
+      "sha256": "979cf84f2c54b0c30987bcf5a30a0cc8aa3a480f1a6543f5c675b3c39bbf7bee",
+      "bytes": 12566,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -862,8 +862,8 @@
     },
     {
       "path": "test/installers.test.mjs",
-      "sha256": "0d082cd39f097488d31c1c3ca6713f0a5ae42994a6ce3ecafe42d28e3049d12f",
-      "bytes": 3414,
+      "sha256": "f268163fda441b28441ea9735417ff87aea03fe81f9e058e59494ee34a6d651c",
+      "bytes": 5248,
       "category": "synthetic-test-source-or-fixture"
     },
     {
