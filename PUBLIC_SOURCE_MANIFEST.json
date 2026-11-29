@@ -532,8 +532,8 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "c742c05c803471383552cb04fb8770882588fda00f130e2e044a1bc4990cc69b",
-      "bytes": 9078,
+      "sha256": "54a43ed3efd0c0eee18f1e7b7a119bfdbd6029c0cccb1cbe943974deb016ad63",
+      "bytes": 10157,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -604,8 +604,8 @@
     },
     {
       "path": "src/native/badges.ts",
-      "sha256": "82a5359ea462ce3c652a65c044fd8aa7e2e286aba8f7b2e378dbcb65ead28785",
-      "bytes": 2530,
+      "sha256": "93a5240bed8ae7983f8a9c73349500cf0b39cdb10195a433b39694d7def809e1",
+      "bytes": 2026,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -624,6 +624,12 @@
       "path": "src/native/deepLink.ts",
       "sha256": "390bdfaa48c86050f16a9e0d1c9f49e74d6637ec376f6a3bf5c11543803035a4",
       "bytes": 2430,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/native/desktopName.ts",
+      "sha256": "2cb6256e5f6347e3944dbdebd68db69a7b0a95563010231624175f7b92732eea",
+      "bytes": 440,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -772,8 +778,8 @@
     },
     {
       "path": "src/native/window.ts",
-      "sha256": "425f10e3ab179e785f486a33b8ff3846b3559b861e51872803ccf0faeae0e984",
-      "bytes": 13707,
+      "sha256": "3d3cd212c8c21a66e281edb79af0034ddf9e6130fb0e9f49ca8c2045339a0e3b",
+      "bytes": 14395,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -814,8 +820,8 @@
     },
     {
       "path": "src/world/window.ts",
-      "sha256": "8a220867d8ca5c6d552511ecc834d8588a431fa383d178e982961a4eeb210c6c",
-      "bytes": 6189,
+      "sha256": "6407108acbfba05bc9f3a8de576d13002e157f3328803649276454172520d3d6",
+      "bytes": 6363,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -840,6 +846,12 @@
       "path": "test/deepLink.test.mjs",
       "sha256": "ab4df329d32125266b1f2881d221f0a605d743e379412b30cf5f4f7900e0977c",
       "bytes": 1989,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
+      "path": "test/desktopName.test.mjs",
+      "sha256": "49d317a6e0bb0646acd94879ab913a929c1fbd44771e5dd478ffdb9e8898c01b",
+      "bytes": 1451,
       "category": "synthetic-test-source-or-fixture"
     },
     {
