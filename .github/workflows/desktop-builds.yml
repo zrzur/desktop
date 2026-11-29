@@ -43,7 +43,10 @@ jobs:
             os: macos-latest
             arch: x64
           - name: Linux x64
-            os: ubuntu-latest
+            # rpm 4.20 (ubuntu-26.04, now ubuntu-latest) builds each package
+            # in its own subfolder, and the rpm maker's spec then copies
+            # from the wrong place ("cannot stat 'usr/*'"); 24.04 has 4.18
+            os: ubuntu-24.04
             arch: x64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
