@@ -5,11 +5,13 @@ set -eu
 ARCH=$(uname -m)
 export ARCH
 export OUTPATH=./dist
-export ADD_HOOKS="self-updater.hook"
-export UPINFO="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|*$ARCH.AppImage.zsync"
+# no self-updater or zsync feed: Zrzur's files are not published as GitHub
+# releases, so an update source here would point at nothing
 
 cp -v ./assets/desktop/icon.svg ./AppDir/.DirIcon
 cp -v ./assets/desktop/icon.svg ./AppDir/
+# the desktop entry names its icon cc.zrzur.ZrzurDesktop: the file must too
+cp -v ./assets/desktop/icon.svg ./AppDir/cc.zrzur.ZrzurDesktop.svg
 cp -v ./cc.zrzur.ZrzurDesktop.desktop ./AppDir/
 
 # Deploy dependencies

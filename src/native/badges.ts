@@ -1,84 +1,62 @@
-import dbus from "@homebridge/dbus-native";
+import { app, ipcMain, nativeImage } from "electron";
+
 import { fromApp } from "./ipcGuard";
-
-import { NativeImage, app, ipcMain, nativeImage } from "electron";
-
 import { shellLanguage } from "./locale";
 import { shellString } from "./startup/startupStrings";
 import { mainWindow } from "./window";
 
-// internal state
-const nativeIcons: Record<number, NativeImage> = {};
-let sessionBus: dbus.MessageBus | null;
+/**
+ * The unread count on the app's icon. This file was never loaded (nothing
+ * imported it) and its Windows images did not exist, so no system showed a
+ * count (owner, 2026-11-29). Now:
+ * - macOS: the number on the Dock icon
+ * - Linux: the launcher's count (GNOME/KDE docks, Unity)
+ * - Windows: Zrzur's pink dot on the taskbar button, the count read out
+ */
 
-export async function setBadgeCount(count: number) {
+/** Zrzur's pink dot, 32 × 32, white edge for any taskbar colour */
+const DOT =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAlUlEQVR42u2X0QnAIAwFXaPgbt3NVbJIN0l/W4mGWE1ewQf+eodKTFL6U5i5sJ4yG5p5PPkrnOodr+PsLiE0CjeBNZFhuBXcE3GHmyWedz4LLkiQ+tpnwwWJ7HL0pqtYDa8lmhXOS+BVMb3gzVPYAltgCyAIxBai8FKM8hnFfsfhDQlESwbRlEK05RCDCcRoBjGcrs4NZi8A/SsVkj8AAAAASUVORK5CYII=";
+
+let dot: Electron.NativeImage | undefined;
+
+export function setBadgeCount(count: number) {
+  const n = Math.max(0, count);
   switch (process.platform) {
-    case "win32":
+    case "darwin":
+      app.dock?.setBadge(n === 0 ? "" : n > 99 ? "99+" : String(n));
+      break;
     case "linux":
-      if (count === 0) {
+      app.setBadgeCount(n);
+      break;
+    case "win32": {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      if (n === 0) {
         mainWindow.setOverlayIcon(
           null,
           shellString(shellLanguage(), "badgeNone"),
         );
         break;
       }
-
-      if (!nativeIcons[count])
-        nativeIcons[count] = nativeImage.createFromDataURL(
-          await import(
-            `../../assets/desktop/badges/${Math.min(count, 10)}.ico?asset`
-          ).then((asset) => asset.default),
-        );
-
+      dot ??= nativeImage.createFromDataURL(DOT);
       mainWindow.setOverlayIcon(
-        nativeIcons[count],
-        count === -1
-          ? shellString(shellLanguage(), "badgeUnread")
-          : shellString(shellLanguage(), "badgeCount").replace(
-              "{n}",
-              String(count),
-            ),
+        dot,
+        shellString(shellLanguage(), "badgeCount").replace("{n}", String(n)),
       );
-
       break;
-    // @ts-expect-error this is `linux` block
-    case "_": // todo: try to get this to work
-      // send D-Bus message
-      // @ts-expect-error undocumented API
-      if (!sessionBus) sessionBus = dbus.sessionBus();
-
-      // @ts-expect-error undocumented API
-      sessionBus.connection.message({
-        // @ts-expect-error undocumented API
-        type: dbus.messageType.signal,
-        serial: 1,
-        path: "/",
-        interface: "com.canonical.Unity.LauncherEntry",
-        member: "Update",
-        signature: "sa{sv}",
-        body: [
-          process.env.container === "1"
-            ? "application://cc.zrzur.ZrzurDesktop.desktop" // flatpak handling
-            : "application://zrzur-desktop.desktop",
-          [
-            ["count", ["x", Math.min(count, 0)]],
-            ["count-visible", ["b", count !== 0]],
-          ],
-        ],
-      });
-
-      break;
-    case "darwin":
-      app.dock?.setBadge(
-        count === -1 ? "•" : count === 0 ? "" : count.toString(),
-      );
-
-      break;
+    }
   }
 }
 
 ipcMain.on("setBadgeCount", (event, count: unknown) => {
-  // only the app's window, and only a whole count the badge files cover
-  if (!fromApp(event) || typeof count !== "number" || !Number.isInteger(count) || count < -1 || count > 100000) return;
-  void setBadgeCount(count);
+  // only the app's window, and only a whole count
+  if (
+    !fromApp(event) ||
+    typeof count !== "number" ||
+    !Number.isInteger(count) ||
+    count < 0 ||
+    count > 100000
+  )
+    return;
+  setBadgeCount(count);
 });

@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 import { version } from "../../package.json";
+
 import { platformBridge } from "./platform";
 
 contextBridge.exposeInMainWorld("native", {
@@ -19,6 +20,8 @@ contextBridge.exposeInMainWorld("native", {
   close: () => ipcRenderer.send("close"),
 
   setBadgeCount: (count: number) => ipcRenderer.send("setBadgeCount", count),
+  /** A notification was clicked: bring the window back and in front */
+  focusWindow: () => ipcRenderer.send("focusWindow"),
   /** A call rings (true) or stopped ringing (false): flash the taskbar */
   callAttention: (on: boolean) =>
     ipcRenderer.send("callAttention", on === true),
@@ -84,7 +87,12 @@ contextBridge.exposeInMainWorld("native", {
       }),
     running: () => ipcRenderer.invoke("activityRunning"),
     add: (pid: number, name: string, kind: string) =>
-      ipcRenderer.invoke("activityAdd", Number(pid), String(name), String(kind)),
+      ipcRenderer.invoke(
+        "activityAdd",
+        Number(pid),
+        String(name),
+        String(kind),
+      ),
     removeAdded: (id: string) =>
       ipcRenderer.invoke("activityRemoveAdded", String(id)),
     blockApp: (id: string, blocked: boolean) =>
@@ -99,7 +107,8 @@ contextBridge.exposeInMainWorld("native", {
         ipcRenderer.removeListener("activityAsk", listener);
       };
     },
-    forgetApp: (id: string) => ipcRenderer.invoke("activityForgetApp", String(id)),
+    forgetApp: (id: string) =>
+      ipcRenderer.invoke("activityForgetApp", String(id)),
     setCompat: (on: boolean) =>
       ipcRenderer.invoke("activitySetCompat", on === true),
     startPairing: () => ipcRenderer.invoke("activityStartPairing"),

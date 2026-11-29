@@ -4,8 +4,11 @@ import path from "node:path";
 import { BrowserWindow, app, shell } from "electron";
 import started from "electron-squirrel-startup";
 
+import { initActivity } from "./native/activity";
 import { installAppMenu } from "./native/appMenu";
 import { initAutoLaunch } from "./native/autoLaunch";
+import "./native/badges";
+import { linuxDesktopName } from "./native/desktopName";
 import { aboutPanelOptions } from "./native/buildInfo";
 import { config } from "./native/config";
 import {
@@ -13,7 +16,6 @@ import {
   linkFromArgs,
   linkProtocolFor,
 } from "./native/deepLink";
-import { initActivity } from "./native/activity";
 import { initDiscordRpc } from "./native/discordRpc";
 import { installFrameGuard } from "./native/frameGuard";
 import { initGlobalKeys } from "./native/globalKeys";
@@ -63,6 +65,30 @@ if (process.platform === "linux" && process.env.FLATPAK_ID) {
 // we just need to close out of the app immediately
 if (started) {
   app.quit();
+}
+
+// Windows shows a notification under the app whose shortcut carries this
+// id. It was "cc.zrzur.ZrzurDesktop", which no shortcut carries: the
+// installer (Squirrel) names its Start-menu shortcut
+// com.squirrel.<package id>.<exe>, so toasts showed under a raw id or not
+// at all (owner, 2026-11-29). Set before the app is ready, as Windows asks.
+if (process.platform === "win32") {
+  app.setAppUserModelId(
+    app.isPackaged
+      ? "com.squirrel.zrzur_desktop.zrzur-desktop"
+      : process.execPath,
+  );
+}
+
+// Linux: the desktop entry the system knows this app by. It names the
+// app in notifications and carries the launcher's unread count, and it
+// differs per package: Flatpak and AppImage ship cc.zrzur.ZrzurDesktop,
+// the Debian package zrzur-desktop. The app always called itself
+// zrzur-desktop, so in Flatpak and AppImage its notifications came
+// without its icon and its count went nowhere (owner, 2026-11-29).
+// Before any window, so the window is tied to the entry from the start.
+if (process.platform === "linux") {
+  app.setDesktopName(linuxDesktopName(process.env));
 }
 
 // disable hw-accel if so requested
@@ -115,7 +141,9 @@ app.on("open-url", (event, link) => {
 if (acquiredLock) {
   // create and configure the app when electron is ready
   app.on("ready", () => {
-    console.info(`[startup] Electron ready at ${Math.round(process.uptime() * 1000)} ms`);
+    console.info(
+      `[startup] Electron ready at ${Math.round(process.uptime() * 1000)} ms`,
+    );
     // About panel links to the source of this exact build
     app.setAboutPanelOptions(aboutPanelOptions());
     // the menu bar on macOS (Edit's copy and paste, no developer tools)
@@ -171,11 +199,6 @@ if (acquiredLock) {
     initPushToTalk();
     initGlobalKeys();
     initActivity();
-
-    // Windows specific fix for notifications
-    if (process.platform === "win32") {
-      app.setAppUserModelId("cc.zrzur.ZrzurDesktop");
-    }
   });
 
   // focus the window if we try to launch again
@@ -255,7 +278,11 @@ if (acquiredLock) {
         return { action: "deny" };
       }
       if (parsed.username || parsed.password) return { action: "deny" };
-      if (parsed.origin === BUILD_URL.origin && mainWindow && !mainWindow.isDestroyed()) {
+      if (
+        parsed.origin === BUILD_URL.origin &&
+        mainWindow &&
+        !mainWindow.isDestroyed()
+      ) {
         setImmediate(() => mainWindow.loadURL(parsed.toString()));
         return { action: "deny" };
       }
