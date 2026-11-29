@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.3.3 (2026-11-29)
+
+- Notifications: Zrzur's own on Windows, an unread count on every system, a click that brings the window back; on Linux the app goes by its package's desktop entry.
+- Installers: a branded macOS disk image, an rpm for Fedora, Flatpak and AppImage, all built in CI.
+
 ## 26.3.2 (2026-11-28)
 
 Screen sharing on macOS: Zrzur's own picker whenever the app may record the screen, so a slow choice no longer ends in "Timeout starting video source"; the system picker stays the fallback. Only the app's own window can use the native bridge, safer links, the window opens 1280x720 centred (never off screen) with a real macOS menu, start-up timing in the log, autostart shows its real state, and the microphone, camera and audio-capture permission texts.

@@ -28,8 +28,8 @@
     },
     {
       "path": ".github/build/appimage/make-appimage.sh",
-      "sha256": "9b0e7d40f2d51aee2be2e57b15277553687f1430f27f1aaddaec9832ed3c98e6",
-      "bytes": 631,
+      "sha256": "6d706ac7ffceed2593f38a8200223ec34e86ca0d566c9de31d5627405064946f",
+      "bytes": 761,
       "category": "reviewed-build-and-ci"
     },
     {
@@ -46,13 +46,13 @@
     },
     {
       "path": ".github/workflows/desktop-builds.yml",
-      "sha256": "0ca9b77f3cd1449b1b9d8a1979db66b8bd00ead994b2fb43ff952ce24364cca0",
-      "bytes": 4505,
+      "sha256": "993c046317c3037bffb0928e5098ba35abfd08a88c871db41fc5db680a7904c9",
+      "bytes": 8758,
       "category": "reviewed-build-and-ci"
     },
     {
       "path": ".github/workflows/source-check.yml",
-      "sha256": "ca3c174442c37db89a64d33cec28c93c6453ff746aaa6fdcc0d8a24187400143",
+      "sha256": "5b3316b698042149ae840e216c6e70d71c52e397ec6ee9d4c9dc559f22897e72",
       "bytes": 1372,
       "category": "reviewed-build-and-ci"
     },
@@ -154,8 +154,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "32025ec037cfe635c50985a30ab0dcd19e76c364627643af811bc465bb7adfea",
-      "bytes": 22158,
+      "sha256": "035d4949cfcec489b6e5598a78c9a6d662af219b2ead81ae95e1afad119fa8a0",
+      "bytes": 22448,
       "category": "public-documentation"
     },
     {
@@ -202,7 +202,7 @@
     },
     {
       "path": "RELEASE.json",
-      "sha256": "40773acedf2f22a3342a894aba2b2d7ef355e7cb411571f8ed9c48d7276d7bb8",
+      "sha256": "034166eeb9eb6b15e56487f85576b23ccd39555803a0c9822d5afe530a2fdd9f",
       "bytes": 285,
       "category": "product-source-or-build-manifest"
     },
@@ -220,9 +220,27 @@
     },
     {
       "path": "ZRZUR_RELEASE.md",
-      "sha256": "a9fd843f77019a03fe0f10411423c56111ec7ead75fb5a9bd99e71b185ff912c",
+      "sha256": "971157e1c079c272a7a9eb58974d466078a6195dcb8d9345d6539ef4f9934fcb",
       "bytes": 1446,
       "category": "public-documentation"
+    },
+    {
+      "path": "assets/desktop/dmg-background.png",
+      "sha256": "b5a1e1f5b6a88f5cb2053eeccd1563799feee4cdae17c2a9adcf303c78bbff1b",
+      "bytes": 110074,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/desktop/dmg-background.svg",
+      "sha256": "8aafdd98371b9f757cdb65aa2fb9deeb847328dbb3ed22fa0fcbc493a55d4ad3",
+      "bytes": 2869,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/desktop/dmg-background@2x.png",
+      "sha256": "549cb71316bb460e9c1779c6ebbc95c4920e86f1edb5b4e4adda35c53f6b44ad",
+      "bytes": 346611,
+      "category": "reviewed-product-asset"
     },
     {
       "path": "assets/desktop/hicolor/128x128.png",
@@ -388,8 +406,8 @@
     },
     {
       "path": "forge.config.ts",
-      "sha256": "a6f6faf0342b35bc996910069567d965dd7fdf91f4a1f515a888071df37c6c18",
-      "bytes": 10452,
+      "sha256": "979cf84f2c54b0c30987bcf5a30a0cc8aa3a480f1a6543f5c675b3c39bbf7bee",
+      "bytes": 12566,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -406,20 +424,20 @@
     },
     {
       "path": "package.json",
-      "sha256": "78901b7aedc930011e0b84c6c1a13e6ac583283dbe7ead1f16404998f47f0635",
-      "bytes": 2601,
+      "sha256": "354b907267deace8fdb2c275379b7893005674dc605cbface32379bf763c1a75",
+      "bytes": 2688,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "pnpm-lock.yaml",
-      "sha256": "e8da4df326ab8ec9bbd1a03b870b9a7952168fd8465e267d49e1a2b7c96ce7a1",
-      "bytes": 244517,
+      "sha256": "0753976acd7f2e4c70de925fcb2197c171731ba2c9da6619c4b43d18b0ead12d",
+      "bytes": 256731,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "pnpm-workspace.yaml",
-      "sha256": "ba78a1f795e12060f02a2aa91a12211468c1f62d49047d78bcc4396cdd2437eb",
-      "bytes": 697,
+      "sha256": "1fe82597b58f06d35fe866a05ba3db9d1fe1b0adf77cc7f2abc9be67e67f6ceb",
+      "bytes": 734,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -514,8 +532,8 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "c742c05c803471383552cb04fb8770882588fda00f130e2e044a1bc4990cc69b",
-      "bytes": 9078,
+      "sha256": "54a43ed3efd0c0eee18f1e7b7a119bfdbd6029c0cccb1cbe943974deb016ad63",
+      "bytes": 10157,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -586,8 +604,8 @@
     },
     {
       "path": "src/native/badges.ts",
-      "sha256": "82a5359ea462ce3c652a65c044fd8aa7e2e286aba8f7b2e378dbcb65ead28785",
-      "bytes": 2530,
+      "sha256": "93a5240bed8ae7983f8a9c73349500cf0b39cdb10195a433b39694d7def809e1",
+      "bytes": 2026,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -606,6 +624,12 @@
       "path": "src/native/deepLink.ts",
       "sha256": "390bdfaa48c86050f16a9e0d1c9f49e74d6637ec376f6a3bf5c11543803035a4",
       "bytes": 2430,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/native/desktopName.ts",
+      "sha256": "2cb6256e5f6347e3944dbdebd68db69a7b0a95563010231624175f7b92732eea",
+      "bytes": 440,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -754,8 +778,8 @@
     },
     {
       "path": "src/native/window.ts",
-      "sha256": "425f10e3ab179e785f486a33b8ff3846b3559b861e51872803ccf0faeae0e984",
-      "bytes": 13707,
+      "sha256": "3d3cd212c8c21a66e281edb79af0034ddf9e6130fb0e9f49ca8c2045339a0e3b",
+      "bytes": 14395,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -796,8 +820,8 @@
     },
     {
       "path": "src/world/window.ts",
-      "sha256": "8a220867d8ca5c6d552511ecc834d8588a431fa383d178e982961a4eeb210c6c",
-      "bytes": 6189,
+      "sha256": "6407108acbfba05bc9f3a8de576d13002e157f3328803649276454172520d3d6",
+      "bytes": 6363,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -825,6 +849,12 @@
       "category": "synthetic-test-source-or-fixture"
     },
     {
+      "path": "test/desktopName.test.mjs",
+      "sha256": "49d317a6e0bb0646acd94879ab913a929c1fbd44771e5dd478ffdb9e8898c01b",
+      "bytes": 1451,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
       "path": "test/displayMedia.test.mjs",
       "sha256": "c02a4d4a9d06ed96312ede262423798a12002264a3d7fee18ec6995c1db6daf3",
       "bytes": 1433,
@@ -840,6 +870,12 @@
       "path": "test/identity.test.mjs",
       "sha256": "ef7a8c747c8cf7303b0be7609e4b8e06bb7029ecf0b44b3e696b72eecb8b2d4d",
       "bytes": 1006,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
+      "path": "test/installers.test.mjs",
+      "sha256": "f268163fda441b28441ea9735417ff87aea03fe81f9e058e59494ee34a6d651c",
+      "bytes": 5248,
       "category": "synthetic-test-source-or-fixture"
     },
     {

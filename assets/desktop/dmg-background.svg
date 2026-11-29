@@ -1,0 +1,56 @@
+<!-- Zrzur DMG window background, 660x400 points.
+     Source of dmg-background.png (1x) and dmg-background@2x.png (2x):
+     render it at 660x400 and at 1320x800, e.g. with a headless browser.
+     App icon centre (170,180), Applications centre (490,180), icon size 128.
+     Finder draws the icon labels in black on a picture background, in dark
+     mode too: the two light plates sit where the labels land so the names
+     stay readable on the dark ground. -->
+<svg width="660" height="400" viewBox="0 0 660 400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="glowA" cx="170" cy="180" r="190" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E0195F" stop-opacity=".30"/>
+      <stop offset=".55" stop-color="#E0195F" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#E0195F" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="490" cy="180" r="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7B5CFF" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#7B5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#12131D"/>
+      <stop offset="1" stop-color="#0A0B12"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r=".9" fill="#FFFFFF" fill-opacity=".05"/>
+    </pattern>
+    <linearGradient id="arrow" x1="250" y1="0" x2="410" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E0195F" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#FF4D8D"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="660" height="400" fill="url(#ground)"/>
+  <rect width="660" height="400" fill="url(#dots)"/>
+  <rect width="660" height="400" fill="url(#glowA)"/>
+  <rect width="660" height="400" fill="url(#glowB)"/>
+
+  <!-- soft rings behind the drop target -->
+  <circle cx="490" cy="180" r="84" fill="none" stroke="#FFFFFF" stroke-opacity=".06" stroke-width="1.5" stroke-dasharray="4 7"/>
+
+  <!-- hand-drawn arrow -->
+  <path d="M 258 186 C 300 160, 352 158, 402 178" fill="none" stroke="url(#arrow)"
+        stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M 384 160 L 405 179 L 380 190" fill="none" stroke="#FF4D8D"
+        stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- sparkle strokes by the Applications folder -->
+  <g stroke="#FF4D8D" stroke-width="3.5" stroke-linecap="round">
+    <path d="M 566 104 L 568 120"/>
+    <path d="M 588 112 L 578 127"/>
+    <path d="M 598 138 L 583 141"/>
+  </g>
+
+  <!-- label plates (Finder's own label sits on each) -->
+  <rect x="120" y="251" width="100" height="24" rx="12" fill="#B7AAC4"/>
+  <rect x="425" y="251" width="130" height="24" rx="12" fill="#B7AAC4"/>
+</svg>
