@@ -18,13 +18,13 @@ import windowIconAsset from "../../assets/desktop/icon.png?asset";
 import { resolveApplicationUrl } from "./applicationUrl";
 import { config } from "./config";
 import { answerOnce, displayStreams } from "./displayMedia";
+import { fromApp } from "./ipcGuard";
 import { shellLanguage } from "./locale";
 import { THUMBNAIL_SIZE, describeSources } from "./screenSources";
 import { shellString } from "./startup/startupStrings";
 import { updateTrayMenu } from "./tray";
-import { fromApp } from "./ipcGuard";
-import { placeWindow } from "./windowPlace";
 import { installUnreachablePage } from "./unreachable";
+import { placeWindow } from "./windowPlace";
 
 // global reference to main window
 export let mainWindow: BrowserWindow;
@@ -36,7 +36,9 @@ export const BUILD_URL = new URL(
     packaged: app.isPackaged,
     // another server is for development builds only: an installed app
     // never gives its native bridge to a page someone else chose
-    commandLine: app.isPackaged ? undefined : app.commandLine.getSwitchValue("force-server"),
+    commandLine: app.isPackaged
+      ? undefined
+      : app.commandLine.getSwitchValue("force-server"),
     environment: app.isPackaged ? undefined : process.env.ZRZUR_DESKTOP_URL,
     bundled: typeof __ZRZUR_APP_URL__ === "string" ? __ZRZUR_APP_URL__ : "",
   }),
@@ -133,6 +135,11 @@ export function createMainWindow(
       webSecurity: true,
       allowRunningInsecureContent: false,
       spellcheck: true,
+      // hidden in the tray or minimised, the page keeps its full pace: the
+      // browser slowed its timers to about one a minute, the connection's
+      // heartbeat ran late, and messages and their notifications came late
+      // or after a reconnect (owner, 2026-11-29)
+      backgroundThrottling: false,
     },
   });
 
@@ -182,7 +189,10 @@ export function createMainWindow(
 
   // rebind zoom controls to be more sensible
   mainWindow.webContents.on("before-input-event", (event, input) => {
-    if ((input.control || input.meta) && (input.key === "=" || input.key === "+")) {
+    if (
+      (input.control || input.meta) &&
+      (input.key === "=" || input.key === "+")
+    ) {
       // zoom in (+)
       event.preventDefault();
       mainWindow.webContents.setZoomLevel(
@@ -320,6 +330,14 @@ export function createMainWindow(
     else mainWindow.maximize();
   });
   ipcMain.on("close", (event) => fromApp(event) && mainWindow.close());
+  // a notification was clicked: the window comes back from the tray or the
+  // taskbar and in front (the page alone could not do it)
+  ipcMain.on("focusWindow", (event) => {
+    if (!fromApp(event) || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
   // a call rings: the taskbar button flashes until the window is used (or
   // the ringing stops); a focused window does not flash
   ipcMain.on("callAttention", (event, on: unknown) => {
