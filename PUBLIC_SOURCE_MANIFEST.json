@@ -514,8 +514,8 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "c742c05c803471383552cb04fb8770882588fda00f130e2e044a1bc4990cc69b",
-      "bytes": 9078,
+      "sha256": "f8ed6940e103fd217ca99427fb2fe0a6d7c46c713fff218dbf0df78cecb615ed",
+      "bytes": 9517,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -586,8 +586,8 @@
     },
     {
       "path": "src/native/badges.ts",
-      "sha256": "82a5359ea462ce3c652a65c044fd8aa7e2e286aba8f7b2e378dbcb65ead28785",
-      "bytes": 2530,
+      "sha256": "93a5240bed8ae7983f8a9c73349500cf0b39cdb10195a433b39694d7def809e1",
+      "bytes": 2026,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -754,8 +754,8 @@
     },
     {
       "path": "src/native/window.ts",
-      "sha256": "425f10e3ab179e785f486a33b8ff3846b3559b861e51872803ccf0faeae0e984",
-      "bytes": 13707,
+      "sha256": "3d3cd212c8c21a66e281edb79af0034ddf9e6130fb0e9f49ca8c2045339a0e3b",
+      "bytes": 14395,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -796,8 +796,8 @@
     },
     {
       "path": "src/world/window.ts",
-      "sha256": "8a220867d8ca5c6d552511ecc834d8588a431fa383d178e982961a4eeb210c6c",
-      "bytes": 6189,
+      "sha256": "6407108acbfba05bc9f3a8de576d13002e157f3328803649276454172520d3d6",
+      "bytes": 6363,
       "category": "product-source-or-build-manifest"
     },
     {
