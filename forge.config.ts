@@ -1,5 +1,5 @@
 import { MakerFlatpak } from "@electron-forge/maker-flatpak";
-import { MakerFlatpakOptionsConfig } from "@electron-forge/maker-flatpak/dist/Config";
+import type { MakerFlatpakOptionsConfig } from "@electron-forge/maker-flatpak/dist/Config";
 import { FusesPlugin } from "@electron-forge/plugin-fuses";
 import { VitePlugin } from "@electron-forge/plugin-vite";
 import type { ForgeConfig } from "@electron-forge/shared-types";
@@ -31,6 +31,31 @@ const linkScheme = /^https?:\/\/beta\./.test(process.env.ZRZUR_DESKTOP_URL ?? ""
  */
 const zrzurIco = path.resolve(ASSET_DIR, "icon.ico");
 
+/**
+ * The macOS disk image window: the background art is drawn for these exact
+ * places (the arrow runs between them, and the label plates sit under them),
+ * so the icon size and positions change together with the art.
+ */
+export const DMG_LAYOUT = {
+  iconSize: 128,
+  app: { x: 170, y: 180 },
+  applications: { x: 490, y: 180 },
+} as const;
+
+function dmgConfig() {
+  return {
+    background: path.resolve(ASSET_DIR, "dmg-background.png"),
+    icon: path.resolve(ASSET_DIR, "icon.icns"),
+    iconSize: DMG_LAYOUT.iconSize,
+    // lzfse: smaller than the zlib default; Electron needs macOS 12 anyway
+    format: "ULFO",
+    contents: (opts: { appPath: string }) => [
+      { ...DMG_LAYOUT.app, type: "file", path: opts.appPath },
+      { ...DMG_LAYOUT.applications, type: "link", path: "/Applications" },
+    ],
+  };
+}
+
 const makers: ForgeConfig["makers"] = [
   {
     name: "@electron-forge/maker-squirrel",
@@ -55,6 +80,15 @@ const makers: ForgeConfig["makers"] = [
     name: "@electron-forge/maker-zip",
     config: {},
   },
+  // macOS: the disk image people open. Its window shows the Zrzur app, an
+  // arrow and the Applications folder on Zrzur's own ground (660 x 400; the
+  // @2x art beside it is picked up for Retina screens). The volume is named
+  // Zrzur and carries the app icon; the file is Zrzur-<version>-<arch>.dmg.
+  {
+    name: "@electron-forge/maker-dmg",
+    platforms: ["darwin"],
+    config: dmgConfig(),
+  },
   // Debian and Ubuntu package; the app needs the system NSS libraries
   {
     name: "@electron-forge/maker-deb",
@@ -71,6 +105,26 @@ const makers: ForgeConfig["makers"] = [
         categories: ["Network", "Chat"],
         section: "net",
         depends: ["libnss3", "libgtk-3-0", "libnotify4", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libsecret-1-0"],
+        mimeType: [`x-scheme-handler/${linkScheme}`],
+      },
+    },
+  },
+  // Fedora, openSUSE and other RPM systems. Same names as the Debian
+  // package, so the app finds its zrzur-desktop.desktop entry on both.
+  {
+    name: "@electron-forge/maker-rpm",
+    platforms: ["linux"],
+    config: {
+      options: {
+        name: STRINGS.execName,
+        productName: STRINGS.name,
+        bin: STRINGS.execName,
+        homepage: "https://zrzur.com",
+        description: STRINGS.description,
+        license: "AGPL-3.0-only",
+        icon: `${ASSET_DIR}/icon.png`,
+        categories: ["Network", "Chat"],
+        requires: ["libsecret"],
         mimeType: [`x-scheme-handler/${linkScheme}`],
       },
     },
