@@ -430,14 +430,14 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "sha256": "0753976acd7f2e4c70de925fcb2197c171731ba2c9da6619c4b43d18b0ead12d",
-      "bytes": 256731,
+      "sha256": "606201c81fc77b71029b9e9d9cc8c13ba40173d8283e1d30a537315ab45a506b",
+      "bytes": 257946,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "pnpm-workspace.yaml",
-      "sha256": "1fe82597b58f06d35fe866a05ba3db9d1fe1b0adf77cc7f2abc9be67e67f6ceb",
-      "bytes": 734,
+      "sha256": "354de16dc5bc06b7ee2b12312d2536c86ed9d2e86d98ae6a291865084ecb57aa",
+      "bytes": 1369,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -730,8 +730,8 @@
     },
     {
       "path": "src/native/startup/startupFlow.ts",
-      "sha256": "0d10dfc260bff71a6879377e5ece17e133828acb3bbcf6f0887108ac1d2201da",
-      "bytes": 3829,
+      "sha256": "74f138c05f1187efc0eed1710b47878467cbc7d605fdfb5f495fab89398f97a8",
+      "bytes": 3894,
       "category": "product-source-or-build-manifest"
     },
     {

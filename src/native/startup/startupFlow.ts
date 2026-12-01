@@ -95,7 +95,8 @@ export async function runStartupFlow(
       return "restart";
     } catch (error) {
       const details = `${stage}: ${deps.describe(error)}\n${update.fileName}`;
-      deps.log(`update failed at ${details.replace("\n", " ")}`);
+      // one log line, whatever the error text holds
+      deps.log(`update failed at ${details.replace(/\s*[\r\n]+\s*/g, " ")}`);
       deps.show({ kind: "failed", details });
       const choice = await deps.waitForChoice(FAILED_NOTICE_MS);
       if (choice === "retry") continue;
