@@ -1,6 +1,6 @@
 # Zrzur 26 — release 26.3.3
 
-This repository is one component of Zrzur. The shared product version is **26.3.3**, the official release for everyone, on **main** (tag `v26.3.3`). The previous official release is 26.3.2 (tag `v26.3.2`).3.0-beta.1 to 26.3.0-beta.11. Original dependency, SDK and protocol versions remain compatibility identifiers.
+This repository is one component of Zrzur. The shared product version is **26.3.3**, the official release for everyone, on **main** (tag `v26.3.3`). The previous official release is 26.3.2 (tag `v26.3.2`). Original dependency, SDK and protocol versions remain compatibility identifiers.
 
 | Component | Source |
 |---|---|
