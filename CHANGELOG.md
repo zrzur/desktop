@@ -1,17 +1,27 @@
 # Changelog
 
-## 26.3.3 (2026-11-29)
+All notable changes to Zrzur Desktop are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the Zrzur product scheme `YY.M.N` described in the [README](./README.md#releases-and-changelog); installers and release notes are on [GitHub Releases](https://github.com/zrzur/desktop/releases).
+
+## [Unreleased]
+
+### Fixed
+
+- A failed update is logged on one line. ([#44](https://github.com/zrzur/desktop/pull/44))
+
+### Security
+
+- Build tools (Electron Forge, its makers and ESLint) use patched dependency releases. ([#44](https://github.com/zrzur/desktop/pull/44))
+
+## [26.3.3] - 2026-11-29
 
 - Notifications: Zrzur's own on Windows, an unread count on every system, a click that brings the window back; on Linux the app goes by its package's desktop entry.
 - Installers: a branded macOS disk image, an rpm for Fedora, Flatpak and AppImage, all built in CI.
 
-## 26.3.2 (2026-11-28)
+## [26.3.2] - 2026-11-28
 
 Screen sharing on macOS: Zrzur's own picker whenever the app may record the screen, so a slow choice no longer ends in "Timeout starting video source"; the system picker stays the fallback. Only the app's own window can use the native bridge, safer links, the window opens 1280x720 centred (never off screen) with a real macOS menu, start-up timing in the log, autostart shows its real state, and the microphone, camera and audio-capture permission texts.
 
-## Unreleased
-
-## Zrzur Desktop 26.3.0 (2026-11-25)
+## [26.3.0] - 2026-11-25
 
 The official release of everything tested in 26.3.0-beta.1 to 26.3.0-beta.9. The Dependabot update of 27 packages (Electron 45, Forge 8, TypeScript 7, Vite 8, ESLint 10, electron-store 12) is taken back out of this release: it broke the build and lint, and needs its own tested upgrade.
 
@@ -36,7 +46,7 @@ The official release of everything tested in 26.3.0-beta.1 to 26.3.0-beta.9. The
 * Legal check (RP-03, RP-06): a new app is held until the person picks Show or Block (a notification and the Connected apps row ask once; programs on Zrzur's own list and the paired browser extension are not asked). The common-name pipe closes as soon as the other chat app runs, also when it starts after Zrzur (checked every 15 seconds), and opens again only after it is gone; a socket file of another app's name is never removed. The `READY` answer on Zrzur's own pipe carries only the version; the fuller placeholder stays on the common pipe for interop.
 * Security review: texts follow the server's rule (control, line and paragraph separators and format characters such as bidi overrides and zero-width spaces are removed; the zero-width joiner and non-joiner stay), also for the browser extension's site names. Only the main window's top frame may call the activity bridge. Blocked apps are never dropped from the list or forgotten; `zrzur` and `zrzur-browser-extension` are reserved ids; the program path is kept next to an app. Unix sockets are made 0600 and prefer `XDG_RUNTIME_DIR`. An app's own id travels as `application_id`, so Trust & Safety can stop it.
 
-## Zrzur Desktop 26.2.0 (2026-11-20)
+## [26.2.0] - 2026-11-20
 
 * Start-up window: the app opens with a small upright window (320 × 380) that says what is happening, in the device's language (Arabic, English, German, French, Spanish, Turkish or Russian; English otherwise): checking for an update, downloading it (the bar and percentage are the bytes received, with megabytes beside them), installing, opening. With no network it says so and opens the app; when an update fails it says so in plain words, keeps the technical part under "Details", offers "Try again" and "Open Zrzur", and opens the app by itself after ten seconds. The app's main window is no longer shown empty: it appears when its page has painted.
 * Updates (Windows): the app reads the feed's `RELEASES` itself, downloads the newest full package, checks its size and SHA-1, and hands the local folder to Squirrel to install; nothing is installed that does not match the list. Still off unless `ZRZUR_ENABLE_UPDATES=1` and a Zrzur HTTPS feed are set: no feed is built in. The background check of `update-electron-app` and its English notification are no longer used. A source run may test against `http://127.0.0.1` (never an installed app).
@@ -45,7 +55,7 @@ The official release of everything tested in 26.3.0-beta.1 to 26.3.0-beta.9. The
 * First install on Windows: the installer shows the Zrzur logo with its glide motion on the app's ground (`assets/desktop/install.gif`, rendered from the delivered logo file) instead of the packaging tool's stock animation, at the same size and place as the start-up window that follows it.
 * Tray menu and the spelling menu's "Add to dictionary" follow the device language (the same seven).
 
-## Zrzur Desktop 26.1.0-beta.3 (2026-11-16)
+## [26.1.0-beta.3] - 2026-11-16
 
 * Fixed: closing the screen share picker without choosing showed "A JavaScript error occurred in the main process" ("Video was requested, but no video stream was provided"). Electron 44 refuses a request only with `null`; the app answered with an empty object. Every refusal (picker closed, another request replacing it, a frame of another site, the system list failing) now answers `null`, and the answer is given once and never throws in the main process.
 * Incoming calls flash the taskbar button until the window is used or the ringing stops (`window.native.callAttention`, app window only).
@@ -59,12 +69,13 @@ The official release of everything tested in 26.3.0-beta.1 to 26.3.0-beta.9. The
 * About panel and tray menu ("About Zrzur", "Source code") link to the source of the running build; the package ships `THIRD-PARTY-NOTICES.txt`.
 * `zrzur://` links (from discover.zrzur.com and designs.zrzur.com) open the app on that server or design; only Discover, Designs, invite, server, channel and bot pages can be opened this way.
 
-Entries below are the upstream Stoat for Desktop history.
-
-
-## Zrzur Desktop 26.1.0-beta.2 (2026-11-15)
+## [26.1.0-beta.2] - 2026-11-15
 
 * Linking Steam, Twitch, GitHub or Battle.net (Settings → Connections) works in the app: the service's sign-in opens in a separate window (sandboxed, no preload, an in-memory session of its own), and Zrzur's return page finishes the link in the main window. Before, the window guard blocked the sign-in page without a word and Connect did nothing. Every other address stays blocked.
+
+## Upstream history (Stoat)
+
+The entries below come from the upstream Stoat for Desktop project (formerly Revolt) before the fork. They are kept as they were.
 
 ## [1.5.4](https://github.com/stoatchat/for-desktop/compare/v1.5.3...v1.5.4) (2026-09-15)
 
@@ -196,3 +207,11 @@ Entries below are the upstream Stoat for Desktop history.
 * **macos:** tray icon size ([5eecab5](https://github.com/stoatchat/for-desktop/commit/5eecab59431cb4966eaa1fc907a8e5c16c813230))
 * rpc should define largeImageText ([#21](https://github.com/stoatchat/for-desktop/issues/21)) ([cb373b6](https://github.com/stoatchat/for-desktop/commit/cb373b6dc62630147151039c3711aef74c8c2d88))
 * use the correct argument for auto start ([#22](https://github.com/stoatchat/for-desktop/issues/22)) ([532af4a](https://github.com/stoatchat/for-desktop/commit/532af4a680069f72734148b0ccdacec6c435e640)), closes [#20](https://github.com/stoatchat/for-desktop/issues/20)
+
+[Unreleased]: https://github.com/zrzur/desktop/compare/v26.3.3...HEAD
+[26.3.3]: https://github.com/zrzur/desktop/releases/tag/v26.3.3
+[26.3.2]: https://github.com/zrzur/desktop/releases/tag/v26.3.2
+[26.3.0]: https://github.com/zrzur/desktop/releases/tag/v26.3.0
+[26.2.0]: https://github.com/zrzur/desktop/releases/tag/v26.2.0
+[26.1.0-beta.3]: https://github.com/zrzur/desktop/releases/tag/v26.1.0-beta.3
+[26.1.0-beta.2]: https://github.com/zrzur/desktop/releases/tag/v26.1.0-beta.2

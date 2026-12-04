@@ -154,8 +154,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "035d4949cfcec489b6e5598a78c9a6d662af219b2ead81ae95e1afad119fa8a0",
-      "bytes": 22448,
+      "sha256": "b887c2dad28300ad21d770f68ba98131a5b1a1086789c1bd449de1aee837212c",
+      "bytes": 23587,
       "category": "public-documentation"
     },
     {
@@ -196,8 +196,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "855005e1d7a9685beee6cfb2f324c8061e2fc1418404dfe9e5851f40d61e37bd",
-      "bytes": 3081,
+      "sha256": "b2845c3f5db60cb819b9a01fd8fa6565e90405671009eaff5531854f04d568ed",
+      "bytes": 6363,
       "category": "public-documentation"
     },
     {
@@ -220,8 +220,8 @@
     },
     {
       "path": "ZRZUR_RELEASE.md",
-      "sha256": "971157e1c079c272a7a9eb58974d466078a6195dcb8d9345d6539ef4f9934fcb",
-      "bytes": 1446,
+      "sha256": "40f8a2a2cca0712056d105d155d8d0e97c1ca961a14af46de3c0d1f0eb17e568",
+      "bytes": 1417,
       "category": "public-documentation"
     },
     {
