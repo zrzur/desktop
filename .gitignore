@@ -126,8 +126,8 @@ typings/
 # Vite
 .vite/
 
-# Electron-Forge
-out/
+# Tauri: generated at build time (the page bridge, schemas, notices)
+src-tauri/gen/
 
 assets-tmp/
 

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-keys-ask-permission"
+description = "Enables the keys_ask_permission command without any pre-configured scope."
+commands.allow = ["keys_ask_permission"]
+
+[[permission]]
+identifier = "deny-keys-ask-permission"
+description = "Denies the keys_ask_permission command without any pre-configured scope."
+commands.deny = ["keys_ask_permission"]

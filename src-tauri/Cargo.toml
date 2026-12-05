@@ -1,0 +1,108 @@
+[package]
+name = "zrzur-desktop"
+# the product version (YY.M.N) comes from ../package.json through
+# tauri.conf.json; this one only names the Rust crate
+version = "26.3.3"
+description = "Zrzur Desktop: chat and voice for friends and communities"
+authors = ["Zrzur contributors"]
+license = "AGPL-3.0-only"
+repository = "https://github.com/zrzur/desktop"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+
+[[bin]]
+name = "zrzur-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.5", features = [] }
+serde_json = "1"
+
+[dependencies]
+# macos-private-api: see-through windows on macOS (the overlay)
+tauri = { version = "2.13", features = ["tray-icon", "image-png", "macos-private-api"] }
+tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
+tauri-plugin-deep-link = "2.6"
+tauri-plugin-autostart = "2.7"
+tauri-plugin-opener = "2.7"
+tauri-plugin-notification = "2.8"
+tauri-plugin-updater = "2.14"
+tauri-plugin-log = "2.10"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+dirs = "6"
+sys-locale = "0.3"
+# activity: the local pipes and the extension's socket (the version Tauri
+# already runs on)
+tokio = { version = "1", features = ["net", "io-util", "time", "sync", "rt"] }
+
+[target.'cfg(windows)'.dependencies]
+# the same versions Tauri's web view (wry) uses: asking WebView2 for less
+# memory while hidden, answering its permission questions, shared memory
+webview2-com = "0.39"
+windows-core = "0.62"
+# notifications, screen sharing (Windows.Graphics.Capture on Direct3D 11)
+# and the computer's sound (WASAPI process loopback)
+windows = { version = "0.62", features = [
+    "Data_Xml_Dom",
+    "UI_Notifications",
+    "Foundation",
+    "Graphics",
+    "Graphics_Capture",
+    "Graphics_DirectX",
+    "Graphics_DirectX_Direct3D11",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_System_WinRT_Direct3D11",
+    "Win32_System_WinRT_Graphics_Capture",
+    "Win32_Media_Audio",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_System_Threading",
+    "Win32_Security",
+] }
+# the screen picker's pictures (the version Tauri's build already uses)
+png = "0.18"
+base64 = "0.22"
+# game keys (low-level hooks), toasts, the screen list, lock and sleep
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Power",
+    "Win32_UI_Shell",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+    "Win32_Storage_Xps",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_ToolHelp",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# game keys: a listen-only event tap (the versions Tauri already uses)
+core-graphics = "0.25"
+core-foundation = "0.10"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# the same version wry uses: switching WebRTC and the microphone API on
+webkit2gtk = { version = "3.1", features = ["v2_38"] }
+# game keys: the X11 keyboard state (libX11 loaded at run time)
+x11-dl = "2.21"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

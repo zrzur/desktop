@@ -1,0 +1,212 @@
+//! What each system's web view needs beyond Tauri's own options: memory
+//! while hidden, the page's device permissions (was `frameGuard.ts`), calls
+//! on Linux, and coming back from a failed load or a crashed page.
+
+use tauri::{Manager, WebviewWindow};
+
+/// Hidden in the tray, the web view keeps running (messages, notifications,
+/// calls) but is asked to drop what it can rebuild: caches, decoded
+/// pictures, the GPU's copies. Shown again, it goes back to normal.
+#[cfg(windows)]
+pub fn memory_level(w: &WebviewWindow, low: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows_core::Interface;
+    let _ = w.with_webview(move |wv| unsafe {
+        let Ok(core) = wv.controller().CoreWebView2() else {
+            return;
+        };
+        let Ok(core19) = core.cast::<ICoreWebView2_19>() else {
+            return;
+        };
+        let level = if low {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+        } else {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+        };
+        let _ = core19.SetMemoryUsageTargetLevel(level);
+    });
+}
+
+#[cfg(not(windows))]
+pub fn memory_level(_w: &WebviewWindow, _low: bool) {}
+
+/// Microphone, camera, notifications, clipboard and sound are answered yes
+/// for the Zrzur page itself (as the Electron app does), so no question pops
+/// up in every call; anything else, or any other page or frame, is refused.
+#[cfg(windows)]
+pub fn answer_permissions(w: &WebviewWindow, origin: String) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use webview2_com::PermissionRequestedEventHandler;
+    let _ = w.with_webview(move |wv| unsafe {
+        let Ok(core) = wv.controller().CoreWebView2() else {
+            return;
+        };
+        let handler = PermissionRequestedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut uri = windows_core::PWSTR::null();
+            args.Uri(&mut uri)?;
+            let uri = webview2_com::take_pwstr(uri);
+            let mut kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
+            args.PermissionKind(&mut kind)?;
+            let ours = url::Url::parse(&uri)
+                .map(|u| u.origin().ascii_serialization() == origin)
+                .unwrap_or(false);
+            let wanted = kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE
+                || kind == COREWEBVIEW2_PERMISSION_KIND_CAMERA
+                || kind == COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS
+                || kind == COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ
+                || kind == COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY;
+            let state = if ours && wanted {
+                COREWEBVIEW2_PERMISSION_STATE_ALLOW
+            } else {
+                COREWEBVIEW2_PERMISSION_STATE_DENY
+            };
+            args.SetState(state)?;
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = core.add_PermissionRequested(&handler, &mut token);
+    });
+}
+
+#[cfg(not(windows))]
+pub fn answer_permissions(_w: &WebviewWindow, _origin: String) {}
+
+/// macOS and Linux: the same answers through Tauri's own handler. It sees
+/// the page's address, not the frame's; a frame of another site cannot ask
+/// for the microphone or camera anyway unless the page's `allow` lets it.
+/// On Linux an unanswered question is a no, so these must be answered.
+#[cfg(not(windows))]
+pub fn permission_answer(
+    page: Option<url::Url>,
+    origin: &str,
+    kind: tauri::webview::PermissionKind,
+) -> tauri::webview::PermissionResponse {
+    use tauri::webview::{PermissionKind as K, PermissionResponse as R};
+    let ours = page
+        .map(|u| u.origin().ascii_serialization() == origin)
+        .unwrap_or(false);
+    if !ours {
+        return R::Deny;
+    }
+    match kind {
+        K::Microphone
+        | K::Camera
+        | K::DisplayCapture
+        | K::Notifications
+        | K::ClipboardRead
+        | K::Autoplay => R::Allow,
+        _ => R::Deny,
+    }
+}
+
+/// Linux (WebKitGTK): calls need WebRTC and the microphone/camera API,
+/// which WebKitGTK leaves off unless asked (and only has when built with it)
+#[cfg(target_os = "linux")]
+pub fn enable_calls(w: &WebviewWindow) {
+    use webkit2gtk::{SettingsExt, WebViewExt};
+    let _ = w.with_webview(|wv| {
+        let view = wv.inner();
+        if let Some(settings) = WebViewExt::settings(&view) {
+            settings.set_enable_webrtc(true);
+            settings.set_enable_media_stream(true);
+            settings.set_enable_mediasource(true);
+            settings.set_enable_media_capabilities(true);
+            settings.set_enable_encrypted_media(false);
+            log::info!(
+                "WebKitGTK: webrtc={} media_stream={}",
+                settings.enables_webrtc(),
+                settings.enables_media_stream()
+            );
+        }
+    });
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn enable_calls(_w: &WebviewWindow) {}
+
+/// Windows: the app's address failed to load later on (reload without
+/// network, the site down: a server fault counts too): the first page takes
+/// over and keeps trying, never WebView2's error page. A crashed page comes
+/// back by itself, once a minute at most (as in the Electron app).
+#[cfg(windows)]
+pub fn recover_on_failure(w: &WebviewWindow) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use webview2_com::{NavigationCompletedEventHandler, ProcessFailedEventHandler};
+    use windows_core::Interface;
+
+    let app = w.app_handle().clone();
+    let home = app.state::<crate::Shared>().home.clone();
+    let _ = w.with_webview(move |wv| unsafe {
+        let Ok(core) = wv.controller().CoreWebView2() else {
+            return;
+        };
+        let nav_app = app.clone();
+        let navigated = NavigationCompletedEventHandler::create(Box::new(move |sender, args| {
+            let (Some(sender), Some(args)) = (sender, args) else {
+                return Ok(());
+            };
+            let mut ok = windows_core::BOOL(1);
+            args.IsSuccess(&mut ok)?;
+            let mut status = COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN;
+            args.WebErrorStatus(&mut status)?;
+            let mut http = 200;
+            if let Ok(a2) = args.cast::<ICoreWebView2NavigationCompletedEventArgs2>() {
+                let _ = a2.HttpStatusCode(&mut http);
+            }
+            let mut source = windows_core::PWSTR::null();
+            sender.Source(&mut source)?;
+            let Ok(at) = url::Url::parse(&webview2_com::take_pwstr(source)) else {
+                return Ok(());
+            };
+            if at.origin() != home.origin() {
+                return Ok(());
+            }
+            // replaced by another navigation: not a failure
+            let failed = (!ok.as_bool()
+                && status != COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED)
+                || http >= 500;
+            if failed {
+                log::warn!(
+                    "the app's page failed to load (status {}, http {http})",
+                    status.0
+                );
+                let page = crate::window::local_page(&nav_app, Some(&at), true);
+                let _ = sender.Navigate(&windows_core::HSTRING::from(page.as_str()));
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = core.add_NavigationCompleted(&navigated, &mut token);
+
+        static LAST_CRASH: AtomicU64 = AtomicU64::new(0);
+        let crashed = ProcessFailedEventHandler::create(Box::new(move |sender, args| {
+            let (Some(sender), Some(args)) = (sender, args) else {
+                return Ok(());
+            };
+            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED;
+            args.ProcessFailedKind(&mut kind)?;
+            log::error!("the page stopped (kind {})", kind.0);
+            if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+                || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE
+            {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                if now.saturating_sub(LAST_CRASH.swap(now, Ordering::Relaxed)) >= 60 {
+                    let _ = sender.Reload();
+                }
+            }
+            Ok(())
+        }));
+        let _ = core.add_ProcessFailed(&crashed, &mut token);
+    });
+}
+
+#[cfg(not(windows))]
+pub fn recover_on_failure(_w: &WebviewWindow) {}

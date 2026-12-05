@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-keys-clear"
+description = "Enables the keys_clear command without any pre-configured scope."
+commands.allow = ["keys_clear"]
+
+[[permission]]
+identifier = "deny-keys-clear"
+description = "Denies the keys_clear command without any pre-configured scope."
+commands.deny = ["keys_clear"]

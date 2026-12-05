@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "zrzur-local",
+  "description": "The app's own first page (start-up, offline): its window buttons and the update step. The Zrzur page's own capability is made at start-up for the app's address (main.rs).",
+  "windows": ["main"],
+  "permissions": [
+    "allow-window-minimise",
+    "allow-window-maximise",
+    "allow-window-drag",
+    "allow-window-close",
+    "allow-update-check",
+    "allow-update-install"
+  ]
+}

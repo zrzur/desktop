@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sound-start"
+description = "Enables the sound_start command without any pre-configured scope."
+commands.allow = ["sound_start"]
+
+[[permission]]
+identifier = "deny-sound-start"
+description = "Denies the sound_start command without any pre-configured scope."
+commands.deny = ["sound_start"]

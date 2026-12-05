@@ -1,10 +1,15 @@
 name: Desktop builds
-# Builds the desktop app for Windows, macOS and Linux, each on its own runner,
-# and keeps the files as workflow artifacts. Nothing is published or uploaded
-# anywhere else; a maintainer downloads, tests and hosts them by hand.
-# The macOS build is not signed or notarised yet: macOS asks before the first open.
-# Files: Windows Setup.exe (Squirrel), macOS .dmg and .zip, Linux .deb, .rpm,
-# .flatpak, .AppImage and .zip.
+# Builds the desktop app (Tauri 2) for Windows, macOS and Linux, each on its
+# own runner, and keeps the files as workflow artifacts. Nothing is published
+# or uploaded anywhere else; a maintainer downloads, tests and hosts them by
+# hand.
+#
+# Signing is optional and comes only from repository secrets; without them:
+# - macOS: signed ad hoc (the app opens after macOS asks once), not notarised
+# - Windows: not signed (SmartScreen warns)
+# - updates: no update files (the app built without a key never looks)
+# Files: Windows setup .exe (NSIS) and .msi, macOS .dmg and .app.tar.gz,
+# Linux .deb, .rpm and .AppImage.
 on:
   workflow_dispatch:
   # a manual run needs the file on main; until then a change to this file on
@@ -13,12 +18,11 @@ on:
     branches: [beta]
     paths:
       - .github/workflows/desktop-builds.yml
-      - .github/build/**
-      - forge.config.ts
       - package.json
       - pnpm-lock.yaml
       - assets/desktop/**
-      - src/**
+      - src/bridge/**
+      - src-tauri/**
 permissions:
   contents: read
 concurrency:
@@ -35,167 +39,143 @@ jobs:
         include:
           - name: Windows x64
             os: windows-latest
-            arch: x64
+            target: x86_64-pc-windows-msvc
           - name: macOS Apple silicon
             os: macos-latest
-            arch: arm64
+            target: aarch64-apple-darwin
           - name: macOS Intel
             os: macos-latest
-            arch: x64
+            target: x86_64-apple-darwin
           - name: Linux x64
-            # rpm 4.20 (ubuntu-26.04, now ubuntu-latest) builds each package
-            # in its own subfolder, and the rpm maker's spec then copies
-            # from the wrong place ("cannot stat 'usr/*'"); 24.04 has 4.18
-            os: ubuntu-24.04
-            arch: x64
+            # the oldest supported glibc and WebKitGTK 4.1: the packages run
+            # on it and everything newer
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Linux audio headers for screen-share sound (node-pipewire)
+      - name: Linux libraries and package tools
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libpipewire-0.3-dev
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev libssl-dev file rpm
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add ${{ matrix.target }}
+          rustc --version
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node --test test/*.test.mjs
-      # the zip maker works on every system; Windows also gets its installer,
-      # macOS its disk image, Linux its deb and rpm packages
-      - name: Linux package tools (deb, rpm)
-        if: runner.os == 'Linux'
-        run: sudo apt-get install -y fakeroot dpkg rpm
-      # official builds: the app URL is built in, and the build refuses a missing,
-      # insecure or upstream URL; the About panel links to this exact commit
-      - name: Make
+      - run: pnpm test
+      # official builds: the app address is built in, and the build refuses a
+      # missing, insecure or upstream address; About links to this commit.
+      # The beta branch builds the beta app (its own zrzur-beta:// links).
+      - name: Build
         shell: bash
         env:
           ZRZUR_DESKTOP_URL: https://app.zrzur.com
-          ZRZUR_RELEASE_BUILD: "1"
           ZRZUR_GIT_COMMIT: ${{ github.sha }}
           ZRZUR_GIT_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          BETA: ${{ github.ref == 'refs/heads/beta' && '1' || '' }}
+          # updates (optional): the public key and feed are built in, the
+          # private key signs the update files
+          UPDATER_PUBKEY: ${{ vars.ZRZUR_UPDATER_PUBKEY }}
+          UPDATE_FEED: ${{ vars.ZRZUR_UPDATE_FEED }}
+          UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          UPDATER_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # macOS signing and notarisation (optional)
+          MAC_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          MAC_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          MAC_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          MAC_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          MAC_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            pnpm exec electron-forge make --arch=${{ matrix.arch }} --targets @electron-forge/maker-squirrel,@electron-forge/maker-zip
-          elif [ "$RUNNER_OS" = "Linux" ]; then
-            pnpm exec electron-forge make --arch=${{ matrix.arch }} --targets @electron-forge/maker-zip,@electron-forge/maker-deb,@electron-forge/maker-rpm
-          else
-            pnpm exec electron-forge make --arch=${{ matrix.arch }} --targets @electron-forge/maker-zip,@electron-forge/maker-dmg
+          set -euo pipefail
+          args=(--target ${{ matrix.target }})
+          if [ -n "$BETA" ]; then args+=(--config src-tauri/tauri.beta.conf.json); fi
+          if [ -n "$UPDATER_PUBKEY" ] && [ -n "$UPDATE_FEED" ] && [ -n "$UPDATER_KEY" ]; then
+            export ZRZUR_UPDATER_PUBKEY="$UPDATER_PUBKEY" ZRZUR_UPDATE_FEED="$UPDATE_FEED"
+            export TAURI_SIGNING_PRIVATE_KEY="$UPDATER_KEY"
+            export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$UPDATER_KEY_PASSWORD"
+            args+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+            echo "update files: signed"
           fi
-      # the zip people download must hold a validly signed app: an invalid
-      # signature makes macOS call the app "damaged" and refuse to open it
-      - name: macOS app signature in the zip
+          if [ "$RUNNER_OS" = "macOS" ] && [ -n "$MAC_CERTIFICATE" ]; then
+            export APPLE_CERTIFICATE="$MAC_CERTIFICATE"
+            export APPLE_CERTIFICATE_PASSWORD="$MAC_CERTIFICATE_PASSWORD"
+            export APPLE_SIGNING_IDENTITY="$MAC_SIGNING_IDENTITY"
+            if [ -n "$MAC_API_KEY_P8" ]; then
+              key="$RUNNER_TEMP/AuthKey.p8"
+              printf '%s' "$MAC_API_KEY_P8" > "$key"
+              export APPLE_API_ISSUER="$MAC_API_ISSUER" APPLE_API_KEY="$MAC_API_KEY" APPLE_API_KEY_PATH="$key"
+            fi
+            echo "macOS: Developer ID signing"
+          fi
+          pnpm tauri build "${args[@]}"
+      # the app people download must carry a valid signature (ad hoc at
+      # least): an invalid one makes macOS call the app "damaged"
+      - name: macOS signature and disk image
         if: runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail
-          zip=$(find out/make -name '*.zip' | head -n 1)
-          test -n "$zip"
-          tmp=$(mktemp -d)
-          ditto -x -k "$zip" "$tmp"
-          app=$(find "$tmp" -maxdepth 2 -name '*.app' | head -n 1)
-          test -n "$app"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          codesign -dv "$app" 2>&1 | grep -E '^(Identifier|Signature)='
-      # the same for the disk image, and its window: the background art, the
-      # app and the Applications link the arrow points at
-      - name: macOS disk image contents
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -euo pipefail
-          dmg=$(find out/make -name '*.dmg' | head -n 1)
+          bundle=src-tauri/target/${{ matrix.target }}/release/bundle
+          codesign --verify --deep --strict --verbose=2 "$bundle/macos/Zrzur.app"
+          codesign -dv "$bundle/macos/Zrzur.app" 2>&1 | grep -E '^(Identifier|Signature)='
+          dmg=$(find "$bundle/dmg" -name '*.dmg' | head -n 1)
           test -n "$dmg"
           hdiutil verify "$dmg"
           mnt=$(mktemp -d)
           hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mnt"
           trap 'hdiutil detach "$mnt" -quiet || true' EXIT
           test -d "$mnt/Zrzur.app"
-          test "$(readlink "$mnt/Applications")" = /Applications
-          test -f "$mnt/.background/dmg-background.tiff"
-          test -f "$mnt/.DS_Store"
-          test -f "$mnt/.VolumeIcon.icns"
           codesign --verify --deep --strict --verbose=2 "$mnt/Zrzur.app"
-      # Flatpak from the app just packaged: the Freedesktop 25.08 runtime and
-      # the Electron base app come from Flathub, zypak is built from its tag
-      - name: Linux Flatpak
+          test -f "$mnt/Zrzur.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+      - name: macOS app archive
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          cd src-tauri/target/${{ matrix.target }}/release/bundle/macos
+          # an update build already made Zrzur.app.tar.gz
+          test -f Zrzur.app.tar.gz || tar -czf Zrzur.app.tar.gz Zrzur.app
+      # the packages carry the licence and the third-party notices
+      - name: Linux package contents
         if: runner.os == 'Linux'
+        shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get install -y flatpak flatpak-builder elfutils
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y --noninteractive flathub \
-            org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 \
-            org.electronjs.Electron2.BaseApp//25.08
-          pnpm exec electron-forge make --skip-package --arch=${{ matrix.arch }} --targets @electron-forge/maker-flatpak
-      # the packaged app, for the AppImage job below
-      - name: Linux app folder for the AppImage
-        if: runner.os == 'Linux'
-        run: tar -czf Zrzur.tar.gz -C out/Zrzur-linux-${{ matrix.arch }} .
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: runner.os == 'Linux'
-        with:
-          name: zrzur-desktop-linux-app-${{ matrix.arch }}
-          path: Zrzur.tar.gz
-          if-no-files-found: error
-          retention-days: 1
+          deb=$(find src-tauri/target/${{ matrix.target }}/release/bundle/deb -name '*.deb' | head -n 1)
+          dpkg-deb -c "$deb" | grep -E 'THIRD-PARTY-NOTICES.txt|cc.zrzur.ZrzurDesktop|zrzur-desktop$'
+          dpkg-deb -f "$deb" Depends
       - name: Checksums
         shell: bash
         run: |
-          cd out/make
-          # sha256sum on Windows and Linux, shasum on macOS
+          cd src-tauri/target/${{ matrix.target }}/release/bundle
           if command -v sha256sum >/dev/null; then sum="sha256sum"; else sum="shasum -a 256"; fi
-          find . -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.nupkg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' -o -name '*.flatpak' \) -print0 \
+          find . -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.app.tar.gz' \
+            -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.sig' \) -print0 \
             | xargs -0 $sum | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: zrzur-desktop-${{ runner.os }}-${{ matrix.arch }}
+          name: zrzur-desktop-${{ matrix.target }}
           path: |
-            out/make/**/*.zip
-            out/make/**/*.exe
-            out/make/**/*.deb
-            out/make/**/*.rpm
-            out/make/**/*.dmg
-            out/make/**/*.flatpak
-            out/make/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 14
-
-  # AppImage: the Linux app folder from the build above, with its libraries
-  # bundled by the Anylinux tools (pkgforge-dev) in their Arch container, then
-  # started for a few seconds as a test
-  appimage:
-    name: Linux AppImage x64
-    needs: build
-    runs-on: ubuntu-latest
-    container: ghcr.io/pkgforge-dev/archlinux:v2026.11.13
-    steps:
-      - uses: pkgforge-dev/anylinux-setup-action@ba7321e11074f9e387a0634e653d09b115d576cd # v6
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Packaging dependencies
-        run: /bin/sh ./.github/build/appimage/get-dependencies.sh
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: zrzur-desktop-linux-app-x64
-          path: /tmp/zrzur
-      - name: Unpack the app
-        run: |
-          BUILD_VERSION=$(jq -r .version package.json)
-          export BUILD_VERSION
-          /bin/sh ./.github/build/appimage/extract-artifact.sh
-      - name: Make and test the AppImage
-        run: /bin/sh ./.github/build/appimage/make-appimage.sh
-      - name: Checksums
-        run: cd dist && sha256sum *.AppImage | tee SHA256SUMS.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: zrzur-desktop-Linux-x64-AppImage
-          path: |
-            dist/*.AppImage
-            dist/SHA256SUMS.txt
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
+            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
+            src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app.tar.gz
+            src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+            src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm
+            src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+            src-tauri/target/${{ matrix.target }}/release/bundle/**/*.sig
+            src-tauri/target/${{ matrix.target }}/release/bundle/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
