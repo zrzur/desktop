@@ -20,9 +20,10 @@ pub fn config_set(config: serde_json::Value, shared: State<Shared>, app: AppHand
         c.save();
         changed
     };
-    // the app said its language: the tray speaks it too
+    // the app said its language: the tray and the macOS menu bar speak it too
     if language_changed {
         tray::refresh(&app);
+        crate::menu::refresh(&app);
     }
 }
 
@@ -77,7 +78,7 @@ pub fn call_attention(on: bool, window: WebviewWindow) {
     let _ = window.request_user_attention((on && !focused).then_some(UserAttentionType::Critical));
 }
 
-/// Unread count: Zrzur's pink dot on the Windows taskbar button, the number
+/// Unread count: the number in a pink circle on the Windows taskbar button, the number
 /// on the macOS Dock icon (and Linux launchers that show one), the tray tip
 #[tauri::command]
 pub fn set_badge_count(count: i64, window: WebviewWindow, app: AppHandle) {

@@ -15,6 +15,8 @@
 
 mod activity;
 mod app_url;
+// the taskbar number and the tray dot (macOS draws its own Dock badge)
+#[cfg(not(target_os = "macos"))]
 mod badge;
 mod bridge;
 mod build_info;

@@ -2,7 +2,9 @@
 //! while hidden, the page's device permissions (was `frameGuard.ts`), calls
 //! on Linux, and coming back from a failed load or a crashed page.
 
-use tauri::{Manager, WebviewWindow};
+#[cfg(windows)]
+use tauri::Manager;
+use tauri::WebviewWindow;
 
 /// Off screen (tray, minimised) the page must know it, as in a browser or
 /// the Electron app: hidden in the tray, WebView2 kept the page "visible"

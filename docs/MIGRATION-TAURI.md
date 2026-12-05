@@ -73,7 +73,7 @@ the platform cannot do it (see *Platform limits*).
 | Single instance, second start brings the window back and passes a link | `main.ts:100,205` | done (Windows) |
 | Start with the computer | `auto-launch` | done (`tauri-plugin-autostart`) |
 | Zoom (Ctrl/Cmd +, -, 0), reload (F5, Ctrl/Cmd+R) | `window.ts:191` | ported (bridge) |
-| macOS app menu (Edit, View, Window, Help) | `appMenu.ts` | ported (`menu.rs`), to test on a Mac |
+| macOS app menu (Edit, View, Window, Help) | `appMenu.ts` | ported (`menu.rs`), in the app's language (seven), to test on a Mac |
 | About panel (version, commit, source link) | `buildInfo.ts` | ported (tray "About" opens a small local page) |
 | Hardware acceleration switch, restart | `main.ts:95` | done (Windows: `--disable-gpu`) |
 | Crashed page reloads itself (at most once a minute) | `main.ts:299` | done (Windows) |
@@ -133,8 +133,26 @@ the platform cannot do it (see *Platform limits*).
   Text chat works; calls and screen sharing do not. Ways out, none done:
   a WebKitGTK with WebRTC (Flatpak with a runtime that enables it), or a
   native media engine (LiveKit's Rust SDK) for Linux. Needs a decision.
-- **macOS** is not tested: there is no Mac here. The code builds for macOS in
-  CI only. Screen sharing there needs ScreenCaptureKit (to do).
+- **macOS** is not tested on a Mac: there is none here. What is checked
+  without one (2026-12-06): `cargo clippy -D warnings` for Apple silicon and
+  Intel, normal and preview build, no warning left (the Windows-only parts
+  are kept out of the macOS build); the Info.plist words for microphone,
+  camera and the computer's sound, the hardened-runtime entitlements; wry
+  answers WKWebView's microphone and camera requests itself (macOS then asks
+  the person once, with those words); the menu bar now speaks the app's
+  language (seven, `pages/strings.json`) and follows a change of it.
+  Screen sharing on macOS is still missing (WKWebView has no screen capture
+  for apps by default; needs ScreenCaptureKit or WebKit's own capture, to do
+  with a Mac at hand).
+- **Testing on a Mac:** "Desktop builds" → Run workflow on the branch, with
+  *preview* ticked: the .dmg installs **Zrzur Preview** (own name, id,
+  settings, `zrzur-preview://`) beside the released app. Signed ad hoc, so
+  macOS asks once (right click → Open). Locally on a Mac:
+  `ZRZUR_PREVIEW=1 pnpm tauri build --config src-tauri/tauri.preview.conf.json`.
+- **Type-checking for macOS on Windows** (no linking): one C helper
+  (`objc2-exception-helper`) wants a C compiler for Apple; point
+  `CC_aarch64_apple_darwin` / `AR_aarch64_apple_darwin` at a stand-in that
+  writes empty outputs, then `cargo clippy --target aarch64-apple-darwin`.
 - **Windows ARM64** builds, not tested on a device.
 
 ## User data and installers

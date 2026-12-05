@@ -244,6 +244,8 @@ pub fn set_unread(app: &AppHandle, count: i64) {
         if (before > 0) != (count > 0) {
             let _ = tray.set_icon(icon(app, count > 0));
         }
+        #[cfg(target_os = "macos")]
+        let _ = before;
     }
 }
 

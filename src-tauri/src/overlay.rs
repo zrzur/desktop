@@ -28,6 +28,8 @@ use tauri::{AppHandle, Manager};
 use tauri::{WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// The overlay window's label
+// the window exists on Windows only (macOS and Linux have no overlay yet)
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const LABEL: &str = "overlay";
 /// Names and pictures are cut to this many people
 const MAX_PEOPLE: usize = 25;

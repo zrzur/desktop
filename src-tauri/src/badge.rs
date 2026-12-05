@@ -1,7 +1,8 @@
 //! The unread count drawn as a picture: Windows shows it over the taskbar
 //! button (a pink circle with the number, as Discord's red one) and over
 //! the tray icon (a pink dot). Drawn here, at run time, for any count:
-//! 1 to 9, then "9+".
+//! 1 to 9, then "9+". Linux uses only the tray dot.
+#![cfg_attr(not(windows), allow(dead_code))]
 
 /// Zrzur's pink (the sign-in button's colour)
 const PINK: [u8; 3] = [0xE2, 0x19, 0x5B];
