@@ -57,10 +57,35 @@ test("beta builds use their own scheme and ignore the stable one", () => {
     appPathFromLink("zrzur-beta://discover/rabea", "zrzur-beta"),
     "/discover/rabea",
   );
-  assert.equal(appPathFromLink("zrzur://discover/rabea", "zrzur-beta"), undefined);
+  assert.equal(
+    appPathFromLink("zrzur://discover/rabea", "zrzur-beta"),
+    undefined,
+  );
   assert.equal(appPathFromLink("zrzur-beta://discover/rabea"), undefined);
   assert.equal(
     linkFromArgs(["x", "zrzur-beta://designs/a"], "zrzur-beta"),
     "zrzur-beta://designs/a",
+  );
+});
+
+test("Zrzur Voice's sign-in request opens the Allow page with its code", () => {
+  assert.equal(
+    appPathFromLink("zrzur://voice-sign-in?code=AbCdEfGhIjKlMnOpQrSt_-12"),
+    "/voice-sign-in?code=AbCdEfGhIjKlMnOpQrSt_-12",
+  );
+});
+
+test("a sign-in request without a proper code, or with more, is ignored", () => {
+  for (const link of [
+    "zrzur://voice-sign-in",
+    "zrzur://voice-sign-in?code=short",
+    "zrzur://voice-sign-in/extra?code=AbCdEfGhIjKlMnOpQrSt_-12",
+    "zrzur://voice-sign-in?code=AbCdEfGhIjKlMnOpQrSt_-12x",
+  ])
+    assert.equal(appPathFromLink(link), undefined, link);
+  // other sections never carry a code
+  assert.equal(
+    appPathFromLink("zrzur://discover/rabea?code=AbCdEfGhIjKlMnOpQrSt_-12"),
+    "/discover/rabea",
   );
 });

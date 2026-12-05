@@ -622,8 +622,8 @@
     },
     {
       "path": "src/native/deepLink.ts",
-      "sha256": "390bdfaa48c86050f16a9e0d1c9f49e74d6637ec376f6a3bf5c11543803035a4",
-      "bytes": 2430,
+      "sha256": "c01d2d99812cad7add2db9b2199cdd1fa9aec28cb226fa7db1f62fdc73300e2e",
+      "bytes": 2955,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -844,8 +844,8 @@
     },
     {
       "path": "test/deepLink.test.mjs",
-      "sha256": "ab4df329d32125266b1f2881d221f0a605d743e379412b30cf5f4f7900e0977c",
-      "bytes": 1989,
+      "sha256": "6d84671f78933e3b03141bac576cd057fde8215142f99844127fb1dc77d519b9",
+      "bytes": 2764,
       "category": "synthetic-test-source-or-fixture"
     },
     {
