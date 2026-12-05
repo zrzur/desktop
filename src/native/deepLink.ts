@@ -3,6 +3,9 @@
  * opens the desktop app on the server or design the person chose, e.g.
  * zrzur://discover/rabea?join=1 → /discover/rabea?join=1 in the app.
  *
+ * Zrzur Voice opens zrzur://voice-sign-in?code=… to be signed in with this
+ * app's account: the app shows who asks and the person presses Allow.
+ *
  * Only these app sections can be opened; anything else is ignored, so a
  * link can never point the window at another site.
  */
@@ -32,10 +35,13 @@ const SECTIONS = new Set([
   "server",
   "channel",
   "bot",
+  "voice-sign-in",
 ]);
 
 const SAFE_SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 const SAFE_QUERY = new Set(["join", "use", "hl"]);
+/** A sign-in request's code: only on voice-sign-in, and only its exact shape */
+const HANDOFF_CODE = /^[A-Za-z0-9_-]{24}$/;
 
 /** The app path a zrzur:// link stands for, or undefined if it is not one */
 export function appPathFromLink(
@@ -61,8 +67,15 @@ export function appPathFromLink(
     return undefined;
 
   const query = new URLSearchParams();
-  for (const [key, value] of url.searchParams) {
-    if (SAFE_QUERY.has(key) && SAFE_SEGMENT.test(value)) query.set(key, value);
+  if (segments[0] === "voice-sign-in") {
+    const code = url.searchParams.get("code") ?? "";
+    if (segments.length !== 1 || !HANDOFF_CODE.test(code)) return undefined;
+    query.set("code", code);
+  } else {
+    for (const [key, value] of url.searchParams) {
+      if (SAFE_QUERY.has(key) && SAFE_SEGMENT.test(value))
+        query.set(key, value);
+    }
   }
   const search = query.toString();
   return `/${segments.join("/")}${search ? `?${search}` : ""}`;
