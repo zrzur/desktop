@@ -4,6 +4,14 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- The app runs on Tauri 2 with a Rust core instead of Electron, built and tested first as **Zrzur Preview**, which installs beside the current app without touching it. Same web app and features: tray, badge, notifications, links, screen sharing with Zrzur's own picker, computer sound, game keys and activity sharing.
+
+### Added
+
+- Game overlay (Windows): who is in your call and who is speaking, in a corner over a game; clicks go through it. Tray › Game overlay.
+
 ### Fixed
 
 - A failed update is logged on one line. ([#44](https://github.com/zrzur/desktop/pull/44))
