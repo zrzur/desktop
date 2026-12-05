@@ -37,6 +37,31 @@ pub const MIN_SIZE: (f64, f64) = (940.0, 500.0);
 const MAX_SHARE: f64 = 0.9;
 /// Pixels of a window that must be on a screen for it to count as there
 const VISIBLE: f64 = 120.0;
+/// A "normal" size this close to a whole screen is none: it was taken while
+/// the window was being maximised. Restored to it, the window would look
+/// maximised still (the restore button would seem to do nothing).
+const FULL_SHARE: f64 = 0.92;
+
+/// The window as big as (nearly) the whole screen
+pub fn fills(width: f64, height: f64, area: &Area) -> bool {
+    width >= area.width * FULL_SHARE && height >= area.height * FULL_SHARE
+}
+
+/// The first size on a screen, in its middle
+fn middle(area: &Area, min_width: f64, min_height: f64) -> (f64, f64, f64, f64) {
+    let width = clamp(DEFAULT_SIZE.0, min_width, (area.width * MAX_SHARE).floor());
+    let height = clamp(
+        DEFAULT_SIZE.1,
+        min_height,
+        (area.height * MAX_SHARE).floor(),
+    );
+    (
+        (area.x + (area.width - width) / 2.0).round(),
+        (area.y + (area.height - height) / 2.0).round(),
+        width,
+        height,
+    )
+}
 
 fn clamp(n: f64, low: f64, high: f64) -> f64 {
     n.max(low).min(high)
@@ -76,6 +101,20 @@ pub fn place(saved: Option<Saved>, areas: &[Area], primary: &Area) -> Place {
             .filter(|a| shown(a) > 0.0)
             .max_by(|a, b| shown(a).total_cmp(&shown(b)));
         if let Some(home) = home {
+            if fills(s.width, s.height, home) {
+                // maximised (or not) as it was, but its normal size is the
+                // first one again, in the middle of that screen
+                let (x, y, width, height) = middle(home, min_width, min_height);
+                return Place {
+                    min_width,
+                    min_height,
+                    x,
+                    y,
+                    width,
+                    height,
+                    maximised: s.maximised,
+                };
+            }
             let width = clamp(s.width, min_width, home.width);
             let height = clamp(s.height, min_height, home.height);
             return Place {
@@ -90,23 +129,14 @@ pub fn place(saved: Option<Saved>, areas: &[Area], primary: &Area) -> Place {
         }
     }
     // first start, or the screen it was on is gone: the middle of the main one
-    let width = clamp(
-        DEFAULT_SIZE.0,
-        min_width,
-        (primary.width * MAX_SHARE).floor(),
-    );
-    let height = clamp(
-        DEFAULT_SIZE.1,
-        min_height,
-        (primary.height * MAX_SHARE).floor(),
-    );
+    let (x, y, width, height) = middle(primary, min_width, min_height);
     Place {
         min_width,
         min_height,
         width,
         height,
-        x: (primary.x + (primary.width - width) / 2.0).round(),
-        y: (primary.y + (primary.height - height) / 2.0).round(),
+        x,
+        y,
         maximised: valid.map(|s| s.maximised).unwrap_or(false),
     }
 }
@@ -186,5 +216,30 @@ mod tests {
         assert_eq!((p.width, p.height), (1280.0, 720.0));
         let q = place(saved(100.0, 100.0, 300.0, 300.0, false), &[MAIN], &MAIN);
         assert_eq!((q.width, q.height), (940.0, 500.0));
+    }
+
+    #[test]
+    fn a_whole_screen_normal_size_comes_back_as_the_first_size() {
+        // what a maximise used to leave behind (1920×1032 work area)
+        let work = Area {
+            x: 0.0,
+            y: 0.0,
+            width: 1920.0,
+            height: 1032.0,
+        };
+        let p = place(saved(-8.0, -8.0, 1920.0, 1032.0, true), &[work], &work);
+        assert_eq!((p.width, p.height), (1280.0, 720.0));
+        assert_eq!((p.x, p.y), (320.0, 156.0));
+        assert!(p.maximised);
+        // on the left screen: the middle of that one
+        let q = place(
+            saved(-1920.0, 0.0, 1910.0, 1070.0, false),
+            &[MAIN, LEFT],
+            &MAIN,
+        );
+        assert_eq!((q.x, q.width, q.maximised), (-1600.0, 1280.0, false));
+        // a big window that is not the whole screen stays as it was
+        let r = place(saved(10.0, 40.0, 1600.0, 900.0, false), &[MAIN], &MAIN);
+        assert_eq!((r.width, r.height), (1600.0, 900.0));
     }
 }

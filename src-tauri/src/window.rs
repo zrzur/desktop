@@ -447,6 +447,21 @@ pub fn remember_place(w: &WebviewWindow) {
     if let (Ok(p), Ok(s)) = (w.outer_position(), w.inner_size()) {
         let p: LogicalPosition<f64> = p.to_logical(scale);
         let s: LogicalSize<f64> = s.to_logical(scale);
+        // on its way to maximised, Windows moves and sizes the window before
+        // it counts as maximised: that size is not its normal one
+        if let Ok(Some(m)) = w.current_monitor() {
+            let r = m.work_area();
+            let ms = m.scale_factor();
+            let area = Area {
+                x: r.position.x as f64 / ms,
+                y: r.position.y as f64 / ms,
+                width: r.size.width as f64 / ms,
+                height: r.size.height as f64 / ms,
+            };
+            if window_place::fills(s.width, s.height, &area) {
+                return;
+            }
+        }
         c.window_state.x = p.x.round();
         c.window_state.y = p.y.round();
         c.window_state.width = s.width.round();
