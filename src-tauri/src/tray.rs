@@ -235,8 +235,29 @@ pub fn refresh(app: &AppHandle) {
 }
 
 pub fn set_unread(app: &AppHandle, count: i64) {
-    UNREAD.store(count.max(0), Ordering::Relaxed);
+    let before = UNREAD.swap(count.max(0), Ordering::Relaxed);
     if let Some(tray) = app.tray_by_id(ID) {
         let _ = tray.set_tooltip(Some(tooltip(app)));
+        // Windows and Linux: a pink dot on the tray icon while something is
+        // unread (macOS draws the tray icon as a template, in one colour)
+        #[cfg(not(target_os = "macos"))]
+        if (before > 0) != (count > 0) {
+            let _ = tray.set_icon(icon(app, count > 0));
+        }
     }
+}
+
+/// The app's icon, with the unread dot or without
+#[cfg(not(target_os = "macos"))]
+fn icon(app: &AppHandle, dot: bool) -> Option<tauri::image::Image<'static>> {
+    let base = app.default_window_icon()?.clone().to_owned();
+    if !dot || base.width() != base.height() {
+        return Some(base);
+    }
+    let size = base.width();
+    Some(tauri::image::Image::new_owned(
+        crate::badge::with_dot(base.rgba(), size),
+        size,
+        size,
+    ))
 }

@@ -15,6 +15,7 @@
 
 mod activity;
 mod app_url;
+mod badge;
 mod bridge;
 mod build_info;
 mod commands;
@@ -62,8 +63,10 @@ pub struct Shared {
     pub scheme: &'static str,
     /// Quitting for real (tray Quit, relaunch, update): closing does not hide
     pub quitting: AtomicBool,
-    /// The web view was asked for less memory (hidden or minimised)
+    /// The web view was asked for less memory (off screen for a while)
     pub low_memory: AtomicBool,
+    /// The window is off screen (hidden in the tray or minimised)
+    pub off_screen: AtomicBool,
     /// A link that came before the window was there
     pub pending_link: Mutex<Option<Url>>,
 }
@@ -189,6 +192,7 @@ fn main() {
             scheme,
             quitting: AtomicBool::new(false),
             low_memory: AtomicBool::new(false),
+            off_screen: AtomicBool::new(false),
             pending_link: Mutex::new(None),
         })
         .manage(updater::Pending::default())

@@ -45,14 +45,35 @@ pub fn toggle(app: &AppHandle) {
     }
 }
 
-/// Low memory exactly while the window is off screen (hidden in the tray or
-/// minimised); on screen always normal, whichever way it came back
+/// How long the window stays off screen before the web view gives memory
+/// back: dropping it at once made every quick trip to the tray cost a
+/// rebuild of the page's pictures on the way back (felt as lag)
+const LOW_MEMORY_AFTER: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Off screen (hidden in the tray or minimised): the page is told at once,
+/// and after two minutes the web view gives memory back; on screen always
+/// visible and normal, whichever way it came back
 pub fn sync_memory(w: &WebviewWindow) {
     let off = !w.is_visible().unwrap_or(true) || w.is_minimized().unwrap_or(false);
     let shared = w.state::<Shared>();
-    if shared.low_memory.swap(off, Ordering::Relaxed) != off {
-        webview::memory_level(w, off);
+    if shared.off_screen.swap(off, Ordering::Relaxed) != off {
+        webview::set_shown(w, !off);
     }
+    if !off {
+        if shared.low_memory.swap(false, Ordering::Relaxed) {
+            webview::memory_level(w, false);
+        }
+        return;
+    }
+    let w = w.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(LOW_MEMORY_AFTER).await;
+        let shared = w.state::<Shared>();
+        let still_off = shared.off_screen.load(Ordering::Relaxed);
+        if still_off && !shared.low_memory.swap(true, Ordering::Relaxed) {
+            webview::memory_level(&w, true);
+        }
+    });
 }
 
 /// Who draws the frame on the first page: "system", "own" or "mac"
@@ -199,6 +220,33 @@ pub fn browser_args(config: &crate::config::Config) -> String {
         args
     })
     .clone()
+}
+
+/// Windows: the small and the large icon, each drawn from the icon file in
+/// the program at its own size. Only the small one was set (from one large
+/// picture): Task Manager and Alt-Tab, which ask for the large one, showed
+/// a broken picture (owner, 2026-12-05).
+#[cfg(windows)]
+fn set_window_icons(w: &WebviewWindow) {
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetSystemMetrics, LoadImageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON,
+        LR_DEFAULTCOLOR, SM_CXICON, SM_CXSMICON, WM_SETICON,
+    };
+    let Ok(hwnd) = w.hwnd() else { return };
+    let hwnd = hwnd.0 as windows_sys::Win32::Foundation::HWND;
+    unsafe {
+        let module = GetModuleHandleW(std::ptr::null());
+        // the icon resource Tauri's build puts in the program (id 32512)
+        let id = 32512usize as *const u16;
+        for (which, metric) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
+            let size = GetSystemMetrics(metric);
+            let icon = LoadImageW(module, id, IMAGE_ICON, size, size, LR_DEFAULTCOLOR);
+            if !icon.is_null() {
+                SendMessageW(hwnd, WM_SETICON, which as usize, icon as isize);
+            }
+        }
+    }
 }
 
 pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindow> {
@@ -354,6 +402,9 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
     if hidden {
         sync_memory(&window);
     }
+    #[cfg(windows)]
+    set_window_icons(&window);
+    webview::app_not_browser(&window);
     webview::answer_permissions(&window, origin);
     webview::enable_calls(&window);
     webview::recover_on_failure(&window);

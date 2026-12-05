@@ -4,7 +4,22 @@
 
 use tauri::{Manager, WebviewWindow};
 
-/// Hidden in the tray, the web view keeps running (messages, notifications,
+/// Off screen (tray, minimised) the page must know it, as in a browser or
+/// the Electron app: hidden in the tray, WebView2 kept the page "visible"
+/// and "focused", so the web app took messages in the open channel as read
+/// and showed no notification for them (owner, 2026-12-05). Timers keep
+/// running (see the browser switches in window.rs).
+#[cfg(windows)]
+pub fn set_shown(w: &WebviewWindow, shown: bool) {
+    let _ = w.with_webview(move |wv| unsafe {
+        let _ = wv.controller().SetIsVisible(shown);
+    });
+}
+
+#[cfg(not(windows))]
+pub fn set_shown(_w: &WebviewWindow, _shown: bool) {}
+
+/// Hidden for a while, the web view keeps running (messages, notifications,
 /// calls) but is asked to drop what it can rebuild: caches, decoded
 /// pictures, the GPU's copies. Shown again, it goes back to normal.
 #[cfg(windows)]
@@ -32,6 +47,134 @@ pub fn memory_level(w: &WebviewWindow, low: bool) {
 
 #[cfg(not(windows))]
 pub fn memory_level(_w: &WebviewWindow, _low: bool) {}
+
+/// Windows: an app, not a browser (owner, 2026-12-05: Edge's saved-account
+/// list popped up under the e-mail field). Off: Edge's autofill and
+/// password saving, the link address at the bottom, browser keys (find,
+/// print, history, dev tools…), swipe back, Edge's own error page. The
+/// right-click menu keeps only what an app has (cut, copy, paste, select
+/// all, emoji, spelling, copy a link or a picture) and shows nothing where
+/// there is nothing to edit, select or copy; the web app draws its own
+/// menus on messages and people.
+#[cfg(windows)]
+pub fn app_not_browser(w: &WebviewWindow) {
+    use webview2_com::ContextMenuRequestedEventHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use windows_core::Interface;
+    let _ = w.with_webview(|wv| unsafe {
+        let Ok(core) = wv.controller().CoreWebView2() else {
+            return;
+        };
+        if let Ok(s) = core.Settings() {
+            let _ = s.SetIsStatusBarEnabled(false);
+            let _ = s.SetIsBuiltInErrorPageEnabled(false);
+            if let Ok(s3) = s.cast::<ICoreWebView2Settings3>() {
+                let _ = s3.SetAreBrowserAcceleratorKeysEnabled(false);
+            }
+            if let Ok(s4) = s.cast::<ICoreWebView2Settings4>() {
+                let _ = s4.SetIsGeneralAutofillEnabled(false);
+                let _ = s4.SetIsPasswordAutosaveEnabled(false);
+            }
+            if let Ok(s6) = s.cast::<ICoreWebView2Settings6>() {
+                let _ = s6.SetIsSwipeNavigationEnabled(false);
+            }
+        }
+        let Ok(core11) = core.cast::<ICoreWebView2_11>() else {
+            return;
+        };
+        let handler = ContextMenuRequestedEventHandler::create(Box::new(|_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let target = args.ContextMenuTarget()?;
+            let (mut editable, mut selection, mut link) = (
+                windows_core::BOOL(0),
+                windows_core::BOOL(0),
+                windows_core::BOOL(0),
+            );
+            target.IsEditable(&mut editable)?;
+            target.HasSelection(&mut selection)?;
+            target.HasLinkUri(&mut link)?;
+            let mut kind = COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_PAGE;
+            target.Kind(&mut kind)?;
+            let image = kind == COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_IMAGE;
+            if !editable.as_bool() && !selection.as_bool() && !link.as_bool() && !image {
+                return args.SetHandled(true);
+            }
+            let items = args.MenuItems()?;
+            let mut count = 0u32;
+            items.Count(&mut count)?;
+            // what a browser has and an app does not
+            const BROWSER: &[&str] = &[
+                "back",
+                "forward",
+                "reload",
+                "saveAs",
+                "print",
+                "createQrCode",
+                "inspectElement",
+                "share",
+                "webCapture",
+                "saveImageAs",
+                "saveLinkAs",
+                "openLinkInNewWindow",
+                "openLinkInNewTab",
+                "readAloud",
+                "translate",
+                "searchWeb",
+                "addToCollections",
+                "magnifyImage",
+                "visualSearch",
+                "copyLinkToHighlight",
+                "other",
+            ];
+            let mut i = count;
+            while i > 0 {
+                i -= 1;
+                let item = items.GetValueAtIndex(i)?;
+                let mut name = windows_core::PWSTR::null();
+                item.Name(&mut name)?;
+                let name = webview2_com::take_pwstr(name);
+                if BROWSER.contains(&name.as_str()) {
+                    items.RemoveValueAtIndex(i)?;
+                }
+            }
+            // no separator at either end or two in a row
+            let separator = |i: u32| -> bool {
+                let mut k = COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND;
+                items
+                    .GetValueAtIndex(i)
+                    .and_then(|it| it.Kind(&mut k))
+                    .is_ok()
+                    && k == COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SEPARATOR
+            };
+            items.Count(&mut count)?;
+            let mut i = count;
+            let mut after_separator = true; // the end counts as one
+            while i > 0 {
+                i -= 1;
+                let sep = separator(i);
+                if sep && after_separator {
+                    items.RemoveValueAtIndex(i)?;
+                    continue;
+                }
+                after_separator = sep;
+            }
+            items.Count(&mut count)?;
+            if count > 0 && separator(0) {
+                items.RemoveValueAtIndex(0)?;
+                count -= 1;
+            }
+            if count == 0 {
+                args.SetHandled(true)?;
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = core11.add_ContextMenuRequested(&handler, &mut token);
+    });
+}
+
+#[cfg(not(windows))]
+pub fn app_not_browser(_w: &WebviewWindow) {}
 
 /// Microphone, camera, notifications, clipboard and sound are answered yes
 /// for the Zrzur page itself (as the Electron app does), so no question pops

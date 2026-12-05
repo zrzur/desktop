@@ -176,7 +176,9 @@ mod tests {
         assert_eq!(resolve(&s).unwrap().as_str(), "https://env.example.test/");
     }
 
+    // a preview build answers its own scheme only (identity.rs)
     #[test]
+    #[cfg(not(zrzur_preview))]
     fn beta_builds_answer_their_own_scheme() {
         assert_eq!(
             link_scheme(&Url::parse("https://beta.zrzur.com").unwrap()),

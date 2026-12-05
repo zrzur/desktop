@@ -82,12 +82,14 @@ pub fn call_attention(on: bool, window: WebviewWindow) {
 #[tauri::command]
 pub fn set_badge_count(count: i64, window: WebviewWindow, app: AppHandle) {
     let count = count.clamp(0, 99_999);
+    // the number in a pink circle, drawn at the size the taskbar shows it
+    // (the small icon size: drawn larger, Windows shrank the digits away)
     #[cfg(windows)]
-    let _ = window.set_overlay_icon(
-        (count > 0)
-            .then(|| tauri::image::Image::from_bytes(include_bytes!("../icons/badge-dot.png")).ok())
-            .flatten(),
-    );
+    let _ = window.set_overlay_icon((count > 0).then(|| {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
+        let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.clamp(16, 64) as u32;
+        tauri::image::Image::new_owned(crate::badge::count_picture(count, size), size, size)
+    }));
     #[cfg(not(windows))]
     let _ = window.set_badge_count((count > 0).then_some(count));
     tray::set_unread(&app, count);

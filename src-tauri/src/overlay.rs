@@ -347,9 +347,8 @@ impl Overlay {
     #[cfg(windows)]
     fn make_window(self: &Arc<Self>) -> tauri::Result<WebviewWindow> {
         let me = self.clone();
-        let args = crate::window::browser_args(
-            &self.app.state::<crate::Shared>().config.lock().unwrap(),
-        );
+        let args =
+            crate::window::browser_args(&self.app.state::<crate::Shared>().config.lock().unwrap());
         let w = WebviewWindowBuilder::new(&self.app, LABEL, WebviewUrl::App("overlay.html".into()))
             .title(format!("{} overlay", crate::identity::NAME))
             .inner_size(native::WIDTH, native::HEIGHT)

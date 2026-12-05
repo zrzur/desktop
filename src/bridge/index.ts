@@ -22,9 +22,22 @@ import type { Boot } from "./types";
 
 declare const __zrzurBoot: Boot;
 
+/**
+ * WebView2 (Edge) adds its own eye to password fields, beside the web app's
+ * own: two eyes (owner, 2026-12-05). Chrome and the Electron app show none.
+ */
+function hideEdgeExtras(): void {
+  // a sheet of the document itself, not an element: a <style> added from
+  // here did not stay in the page
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("input::-ms-reveal,input::-ms-clear{display:none!important}");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+}
+
 function start(boot: Boot): void {
   if (location.origin !== boot.origin) return;
   const { versions, config } = boot;
+  if (versions.platform === "win32") hideEdgeExtras();
 
   installNotifications(versions);
   installConfig(config);
