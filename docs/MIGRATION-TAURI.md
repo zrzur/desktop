@@ -170,6 +170,16 @@ the platform cannot do it (see *Platform limits*).
 - The Electron updater cannot install Tauri updates. It is off in every
   release anyway, so no one gets stuck: people install the Tauri app once.
 
+## No developer tools in a release (2026-12-06)
+
+Maher: people must not open F12 in the app. A release build has no developer tools in any of its
+windows (main, sign-in, overlay: `devtools(false)`, and WebView2's `AreDevToolsEnabled` off),
+no browser keys (F12, Ctrl+Shift+I), no Inspect in the right-click menu, and on Windows the
+debugger switches (`--remote-debugging-port` and the like) are taken out of
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` before the first web view starts. Only a debug build or a
+test build made with `cargo build --features inspect` keeps them. (Someone with admin rights on
+their own PC can still attach a debugger to any program; this closes the easy doors.)
+
 ## Updates
 
 Tauri's updater with signed update files. Two feeds, stable and beta, on

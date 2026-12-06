@@ -176,6 +176,10 @@ fn page_capability(home: &Url) -> CapabilityBuilder {
 }
 
 fn main() {
+    // no debugger reaches the page in a build people get
+    #[cfg(windows)]
+    webview::lock_inspection();
+
     // Linux with NVIDIA's own driver: WebKitGTK's DMA-BUF renderer often
     // shows a blank window there; the older path draws reliably
     #[cfg(target_os = "linux")]

@@ -353,6 +353,7 @@ impl Overlay {
             crate::window::browser_args(&self.app.state::<crate::Shared>().config.lock().unwrap());
         let w = WebviewWindowBuilder::new(&self.app, LABEL, WebviewUrl::App("overlay.html".into()))
             .title(format!("{} overlay", crate::identity::NAME))
+            .devtools(crate::webview::INSPECT)
             .inner_size(native::WIDTH, native::HEIGHT)
             .decorations(false)
             .transparent(true)

@@ -87,7 +87,8 @@ pub fn open(app: &AppHandle, address: Url, home: Url) {
         let _ = old.destroy();
     }
     let back_app = app.clone();
-    let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(address));
+    let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(address))
+        .devtools(crate::webview::INSPECT);
     // over the main window, and closed with it
     if let Some(main) = app.get_webview_window(crate::MAIN) {
         builder = match builder.parent(&main) {

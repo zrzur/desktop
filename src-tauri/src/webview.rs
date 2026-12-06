@@ -6,6 +6,63 @@
 use tauri::Manager;
 use tauri::WebviewWindow;
 
+/// Developer tools (F12, Inspect, a debugging port): only in a debug build
+/// or a test build made with `--features inspect`. A build people get has
+/// none (Maher, 2026-12-06).
+pub const INSPECT: bool = cfg!(debug_assertions) || cfg!(feature = "inspect");
+
+/// The switches that open the page to a debugger, taken out of what
+/// WebView2 reads from the environment
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_inspect_switch(arg: &str) -> bool {
+    let name = arg.split('=').next().unwrap_or(arg);
+    matches!(
+        name,
+        "--remote-debugging-port"
+            | "--remote-debugging-pipe"
+            | "--remote-debugging-address"
+            | "--remote-allow-origins"
+            | "--auto-open-devtools-for-tabs"
+            | "--devtools-flags"
+            | "--enable-logging"
+            | "--js-flags"
+    )
+}
+
+/// The browser switches without those that open a debugger; `None` when
+/// nothing was taken out
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn without_inspect_switches(args: &str) -> Option<String> {
+    let kept: Vec<&str> = args
+        .split_whitespace()
+        .filter(|a| !is_inspect_switch(a))
+        .collect();
+    (kept.len() != args.split_whitespace().count()).then(|| kept.join(" "))
+}
+
+/// Windows: someone could start the app with WebView2's switches in the
+/// environment (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`) and reach the page
+/// with a debugger. Before any web view exists, those switches are taken
+/// out; others (a proxy, a host mapping) stay.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn lock_inspection() {
+    if INSPECT {
+        return;
+    }
+    const VAR: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+    if let Some(args) = std::env::var_os(VAR) {
+        let args = args.to_string_lossy().into_owned();
+        if let Some(clean) = without_inspect_switches(&args) {
+            // called first in main, before any other thread exists
+            if clean.is_empty() {
+                std::env::remove_var(VAR);
+            } else {
+                std::env::set_var(VAR, clean);
+            }
+        }
+    }
+}
+
 /// Off screen (tray, minimised) the page must know it, as in a browser or
 /// the Electron app: hidden in the tray, WebView2 kept the page "visible"
 /// and "focused", so the web app took messages in the open channel as read
@@ -68,6 +125,8 @@ pub fn app_not_browser(w: &WebviewWindow) {
             return;
         };
         if let Ok(s) = core.Settings() {
+            // no F12, no Inspect (see INSPECT)
+            let _ = s.SetAreDevToolsEnabled(INSPECT);
             let _ = s.SetIsStatusBarEnabled(false);
             let _ = s.SetIsBuiltInErrorPageEnabled(false);
             if let Ok(s3) = s.cast::<ICoreWebView2Settings3>() {
@@ -358,3 +417,22 @@ pub fn recover_on_failure(w: &WebviewWindow) {
 
 #[cfg(not(windows))]
 pub fn recover_on_failure(_w: &WebviewWindow) {}
+
+#[cfg(test)]
+mod inspect_tests {
+    use super::without_inspect_switches;
+
+    #[test]
+    fn debugger_switches_go_and_the_rest_stay() {
+        let args = "--host-resolver-rules=\"MAP a b\" --remote-debugging-port=9334 --auto-open-devtools-for-tabs --disable-gpu";
+        assert_eq!(
+            without_inspect_switches(args).as_deref(),
+            Some("--host-resolver-rules=\"MAP a b\" --disable-gpu")
+        );
+        assert_eq!(without_inspect_switches("--disable-gpu"), None);
+        assert_eq!(
+            without_inspect_switches("--remote-debugging-pipe").as_deref(),
+            Some("")
+        );
+    }
+}

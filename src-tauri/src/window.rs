@@ -296,6 +296,7 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
 
     let mut builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::CustomProtocol(first))
         .title(crate::identity::NAME)
+        .devtools(crate::webview::INSPECT)
         // files dragged in belong to the page (a picture dropped into a
         // chat), not to Tauri's own drop events
         .disable_drag_drop_handler()
