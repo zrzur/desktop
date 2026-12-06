@@ -1,7 +1,7 @@
 {
   "name": "zrzur-desktop",
   "productName": "Zrzur",
-  "version": "26.3.3",
+  "version": "26.4.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Zrzur community chat desktop client (Tauri 2)",

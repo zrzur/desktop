@@ -5668,7 +5668,7 @@ dependencies = [
 
 [[package]]
 name = "zrzur-desktop"
-version = "26.3.3"
+version = "26.4.0"
 dependencies = [
  "base64 0.22.1",
  "core-foundation 0.10.1",
