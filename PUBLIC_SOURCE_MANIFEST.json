@@ -130,8 +130,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "db08f5d8d1ac8adf6fcc3d9a24995764c9bfdc5b7ece73c0d2a61a4e8ae9b219",
-      "bytes": 24393,
+      "sha256": "1fa789d8cfdeb397816d461fe4a0469c59f8d53fddb38ef04fe710ddcb48fd61",
+      "bytes": 24606,
       "category": "public-documentation"
     },
     {
@@ -790,8 +790,8 @@
     },
     {
       "path": "src-tauri/src/commands.rs",
-      "sha256": "7719f12adbcb2f034734c1dfb5760147ad0d4044b45cceb4336b7acfb67b1743",
-      "bytes": 11027,
+      "sha256": "36a8efbbfcfe26047dde0d2d40d831543ec69a88e02922617c7b8c1aba8a84bd",
+      "bytes": 11067,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -838,8 +838,8 @@
     },
     {
       "path": "src-tauri/src/overlay.rs",
-      "sha256": "44ae8a07e8fdf46a3b507f2f805d371452a04c2029cfd18a4f36bafd51378e58",
-      "bytes": 23406,
+      "sha256": "ce307c4e75a7d5bf7f478b3a46856bca64a8c0bf557ea7d60b4147aab28ae91f",
+      "bytes": 25822,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -850,8 +850,8 @@
     },
     {
       "path": "src-tauri/src/screen.rs",
-      "sha256": "a703030a612c6537792d1f7a0cb87dd4d212e2553b3620f49f581bee0e881bce",
-      "bytes": 28303,
+      "sha256": "27caacc2395f4b1669b9bc92c8bb321600e600ea8499411ebb88e84107277e77",
+      "bytes": 28489,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -892,8 +892,8 @@
     },
     {
       "path": "src-tauri/src/window.rs",
-      "sha256": "45b03bf15ffab94eaa67d65694c6da91c5896c7e27d0c753f1bd0a946dae96e8",
-      "bytes": 20223,
+      "sha256": "917b8517eaf896c94b6c19919adb276f7f87d0beb1dd49c17aacdcbf25aaeab3",
+      "bytes": 20657,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -976,14 +976,14 @@
     },
     {
       "path": "src/bridge/overlay.ts",
-      "sha256": "b0a08ea90662ff8382c1ee9b489edac0254ad9db3ce7496fce6c8ac16d551450",
-      "bytes": 2170,
+      "sha256": "9a5970817cef5c54428b6b1730a318919b4672665b8a32b32de471327f36c14e",
+      "bytes": 2301,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/bridge/screen.ts",
-      "sha256": "fd48c3457b1df6b552e45d894c387deb814ec0f720618653a365b9ba348069f1",
-      "bytes": 14567,
+      "sha256": "8ce1f7ee20f7d889fba01af1b771d3b9e01f76290fc0cfda094d94c75b25efb9",
+      "bytes": 14568,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -1008,6 +1008,12 @@
       "path": "test/identity.test.mjs",
       "sha256": "6a0f5424a9e78048f73c4c81a097fe38440525148a8adf67d390fad68d0efb46",
       "bytes": 1575,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
+      "path": "test/overlay.test.mjs",
+      "sha256": "9fe81186490f2cae6cb2203e80ee837662f49ea062aeffe07eb046fefcbedd92",
+      "bytes": 1555,
       "category": "synthetic-test-source-or-fixture"
     },
     {
