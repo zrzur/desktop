@@ -4,7 +4,8 @@ name: Desktop builds
 # or uploaded anywhere else; a maintainer downloads, tests and hosts them by
 # hand.
 #
-# Signing is optional and comes only from repository secrets; without them:
+# Signing is optional and comes only from the "desktop-release" environment
+# secrets (main and v* tags only); without them:
 # - macOS: signed ad hoc (the app opens after macOS asks once), not notarised
 # - Windows: not signed (SmartScreen warns)
 # - updates: no update files (the app built without a key never looks)
@@ -38,6 +39,11 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    # Signing secrets live only in the "desktop-release" environment, which
+    # GitHub limits to main and v* tags (Settings > Environments > deployment
+    # branches and tags). Every other ref (beta, feature branches) runs in
+    # "desktop-test", which holds no secrets: those builds are unsigned.
+    environment: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'desktop-release' || 'desktop-test' }}
     # the test build has its own name, id and program (tauri.preview.conf.json)
     env:
       PREVIEW: ${{ inputs.preview && '1' || '' }}
