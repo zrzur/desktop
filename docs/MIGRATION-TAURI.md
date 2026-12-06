@@ -222,3 +222,17 @@ app. Sign-in is separate (another web engine).
   is in front, speaking ring, muted and deafened marks, Arabic name, window
   destroyed on `update(null)`. Not yet tested: a real game, a real call
   through the web branch, several screens.
+- **Message notifications over a game** (2026-12-06; Windows 11 keeps its
+  own notifications quiet while a game is in front): every notification
+  the page makes (`Notification`, bridge) also goes to the overlay
+  (`op: "notice"`), which shows it only when a full-screen app is in front
+  and Zrzur is not, as a card in the overlay's corner for 6 s (newest 3,
+  with a shrinking time bar), with or without a call. Texts cut to 80/180
+  characters, `https://` pictures only, the id is the app's. Tray › Game
+  overlay › Message notifications turns it off (`overlayNotices`, on by
+  default). The preview shows a sample message too. Tested in the
+  installed app: a borderless full-screen window in front, a page
+  notification, the card drawn in the corner (screen capture).
+- The overlay's look: mute and deafen as a small mark on the picture's
+  corner, "LIVE" for screen sharing, rows and cards slide in (none with
+  reduced motion), the picture's letter skips "@" and other signs.

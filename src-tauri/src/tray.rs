@@ -80,8 +80,8 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     Menu::with_items(app, &items)
 }
 
-/// Game overlay: on, over other apps, only who speaks, the corner, a
-/// preview (Windows: the overlay exists there only)
+/// Game overlay: on, over other apps, only who speaks, message
+/// notifications, the corner, a preview (Windows: the overlay exists there only)
 fn overlay_menu(app: &AppHandle, lang: &str) -> tauri::Result<Option<Submenu<Wry>>> {
     if !cfg!(windows) {
         return Ok(None);
@@ -103,6 +103,14 @@ fn overlay_menu(app: &AppHandle, lang: &str) -> tauri::Result<Option<Submenu<Wry
         t("overlaySpeaking"),
         s.on,
         s.speaking_only,
+        None::<&str>,
+    )?;
+    let notices = CheckMenuItem::with_id(
+        app,
+        "overlay-notices",
+        t("overlayNotices"),
+        s.on,
+        s.notices,
         None::<&str>,
     )?;
     let corners = [
@@ -133,7 +141,7 @@ fn overlay_menu(app: &AppHandle, lang: &str) -> tauri::Result<Option<Submenu<Wry
     )?;
     let sep = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
-    let mut items: Vec<&dyn IsMenuItem<Wry>> = vec![&on, &always, &speaking, &sep];
+    let mut items: Vec<&dyn IsMenuItem<Wry>> = vec![&on, &always, &speaking, &notices, &sep];
     for c in &corners {
         items.push(c);
     }
@@ -159,6 +167,7 @@ fn overlay_choice(app: &AppHandle, id: &str) {
             "overlay-on" => c.overlay = !c.overlay,
             "overlay-always" => c.overlay_always = !c.overlay_always,
             "overlay-speaking" => c.overlay_speaking_only = !c.overlay_speaking_only,
+            "overlay-notices" => c.overlay_notices = !c.overlay_notices,
             _ => match id
                 .strip_prefix("overlay-corner-")
                 .and_then(|n| n.parse::<u8>().ok())

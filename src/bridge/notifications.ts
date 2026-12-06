@@ -4,7 +4,7 @@
  * a click on the system's notification comes back here and runs the page's
  * own handler (it opens the conversation).
  */
-import { expose, fire } from "./ipc";
+import { expose, fire, invoke } from "./ipc";
 import type { Versions } from "./types";
 
 const notices = new Map<number, SystemNotification>();
@@ -85,6 +85,16 @@ class SystemNotification extends EventTarget {
     if (notices.size > 50) {
       const oldest = notices.keys().next().value;
       if (oldest !== undefined) notices.delete(oldest);
+    }
+    // over a game too: the overlay shows it there (Windows keeps its own
+    // notifications quiet while a game is in front); the app decides
+    // whether a game is in front
+    if (platform === "win32") {
+      const icon = String(options.icon ?? "");
+      invoke("overlay", {
+        op: "notice",
+        args: { title: this.title, body: this.body, icon: icon.startsWith("https://") ? icon : "" },
+      }).catch(() => undefined);
     }
     void pictureOf(options.icon).then((icon) =>
       fire("notify", {

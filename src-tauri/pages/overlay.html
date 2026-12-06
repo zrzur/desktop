@@ -5,28 +5,71 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zrzur overlay</title>
 <!--
-  The game overlay (src/overlay.rs): who is in the call, in a corner over a
-  game. The window is see-through and lets every click through; only the
-  rows are drawn. The app sends what to draw with __zrzurOverlay.draw().
+  The game overlay (src/overlay.rs): who is in the call, and message
+  notifications, in a corner over a game. The window is see-through and
+  lets every click through; only the rows and cards are drawn. The app
+  sends what to draw with __zrzurOverlay.draw().
 -->
 <style>
 @font-face{font-family:"Plex Latin";font-weight:100 700;font-display:block;src:url("assets/ibm-plex-sans-latin-wght-normal.woff2") format("woff2")}
 @font-face{font-family:"Plex Cyrillic";font-weight:100 700;font-display:block;src:url("assets/ibm-plex-sans-cyrillic-wght-normal.woff2") format("woff2");unicode-range:U+0400-04FF}
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:500;font-display:block;src:url("assets/ibm-plex-sans-arabic-arabic-500-normal.woff2") format("woff2")}
+:root{
+  --frame:rgba(13,14,22,.88);
+  --card:rgba(17,18,28,.95);
+  --line:rgba(255,255,255,.07);
+  --fg:#F0F1F8;
+  --fg2:#B9BDD1;
+  --speak:#2DC56A;
+  --danger:#F0475E;
+  --accent:#E0195F;
+  --share:#9AA4FF;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:transparent;height:100%;overflow:hidden}
-body{display:flex;flex-direction:column;gap:6px;padding:4px;user-select:none;cursor:default;-webkit-font-smoothing:antialiased;font:500 13px/1 "Plex Latin","Plex Cyrillic","IBM Plex Sans Arabic","Microsoft YaHei UI",system-ui,sans-serif;color:#F0F1F8}
+body{display:flex;flex-direction:column;gap:10px;padding:6px;user-select:none;cursor:default;-webkit-font-smoothing:antialiased;font:500 13px/1.25 "Plex Latin","Plex Cyrillic","IBM Plex Sans Arabic","Microsoft YaHei UI",system-ui,sans-serif;color:var(--fg)}
 body.right{align-items:flex-end}
 body.left{align-items:flex-start}
 body.bottom{justify-content:flex-end}
-.row{display:flex;align-items:center;gap:6px;max-width:100%;opacity:.82;transition:opacity .25s ease-out}
-.row.speaking{opacity:1;transition-duration:.05s}
-.pic{position:relative;flex:none;width:30px;height:30px;border-radius:50%;background:#2B2D42;box-shadow:0 0 0 2px rgba(13,14,22,.8);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:13px;color:#F0F1F8}
-.pic img{width:100%;height:100%;object-fit:cover;display:block}
-.row.speaking .pic{box-shadow:0 0 0 2px #2DC56A,0 0 8px rgba(45,197,106,.55)}
-.name{min-width:0;max-width:210px;padding:6px 9px;border-radius:7px;background:rgba(13,14,22,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;text-shadow:0 1px 1px rgba(0,0,0,.4)}
-.icons{display:flex;gap:2px;flex:none}
-.icons svg{width:16px;height:16px;padding:2px;border-radius:5px;background:rgba(13,14,22,.9);fill:#F26B6B;box-sizing:content-box}
+body.bottom #notices{order:-1}
+#people,#notices{display:flex;flex-direction:column;gap:6px;max-width:100%}
+body.right #people,body.right #notices{align-items:flex-end}
+body.left #people,body.left #notices{align-items:flex-start}
+#people:empty,#notices:empty{display:none}
+
+/* a person: picture, name; the speaking ring follows the voice */
+.row{display:flex;align-items:center;gap:8px;max-width:100%;opacity:.8;transition:opacity .3s ease-out;animation:in .22s var(--ease) both}
+.row.speaking{opacity:1;transition-duration:.06s}
+.pic{position:relative;flex:none;width:32px;height:32px;border-radius:50%;background:#2B2D42;box-shadow:0 0 0 2px var(--frame);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--fg);transition:box-shadow .12s ease-out}
+.pic img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.row.speaking .pic{box-shadow:0 0 0 2px var(--speak),0 0 0 4px rgba(45,197,106,.22)}
+.name{min-width:0;max-width:200px;padding:6px 10px;border-radius:8px;background:var(--frame);border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;font-weight:600}
+.row.me .name{color:var(--fg2)}
+/* muted, deafened: a small mark on the picture's corner */
+.mark{position:absolute;inset-inline-end:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 2px var(--frame);display:flex;align-items:center;justify-content:center}
+.mark svg{width:10px;height:10px;fill:#fff}
+.share{flex:none;display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:6px;background:var(--frame);border:1px solid var(--line);color:var(--share);font-size:11px;font-weight:600;letter-spacing:.02em}
+.share svg{width:12px;height:12px;fill:currentColor}
+
+/* a message notification */
+.notice{position:relative;display:flex;gap:10px;align-items:flex-start;width:272px;max-width:100%;padding:10px 12px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden;animation:in .26s var(--ease) both}
+.notice.leaving{animation:out .2s ease-in both}
+.notice .pic{width:32px;height:32px;box-shadow:none}
+.notice .text{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.notice .title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.notice .body{color:var(--fg2);font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.notice .time{position:absolute;inset-inline:0;bottom:0;height:2px;background:var(--accent);transform-origin:left center;animation:time 6s linear both}
+[dir=rtl] .notice .time{transform-origin:right center}
+
+@keyframes in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes out{to{opacity:0;transform:scale(.98)}}
+@keyframes time{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){
+  .row,.notice,.notice.leaving{animation:none}
+  .notice .time{animation:none;display:none}
+  .row,.pic{transition:none}
+}
 </style>
 </head>
 <body class="left">
@@ -35,11 +78,16 @@ body.bottom{justify-content:flex-end}
   <symbol id="deafened" viewBox="0 0 24 24"><path d="M12 4a7 7 0 0 0-5.48 2.64L5.1 5.22A9 9 0 0 1 21 11v6.17l-2-2V13h-2.17l-2-2H19a7 7 0 0 0-7-7zM2.81 2.81 1.39 4.22l2.08 2.09A8.94 8.94 0 0 0 3 11v7a3 3 0 0 0 3 3h3v-8H5v-2c0-.88.17-1.71.45-2.49l11.98 11.98-.43.43V21h3c.18 0 .35-.02.52-.05l.26.26 1.42-1.42L2.81 2.81z"/></symbol>
   <symbol id="sharing" viewBox="0 0 24 24"><path d="M20 3H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5v2H7v2h10v-2h-2v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 13H4V5h16v11z"/></symbol>
 </svg>
+<div id="people"></div>
+<div id="notices"></div>
 <script>
 (function () {
   "use strict";
   var body = document.body;
+  var peopleBox = document.getElementById("people");
+  var noticeBox = document.getElementById("notices");
   var rows = new Map();
+  var cards = new Map();
 
   function icon(name) {
     var ns = "http://www.w3.org/2000/svg";
@@ -47,13 +95,28 @@ body.bottom{justify-content:flex-end}
     var use = document.createElementNS(ns, "use");
     use.setAttribute("href", "#" + name);
     svg.appendChild(use);
-    if (name === "sharing") svg.style.fill = "#9AA4FF";
     return svg;
   }
 
+  // the first letter or digit ("@Steve" gives "S")
   function initial(name) {
-    var first = Array.from((name || "?").trim())[0];
+    var first = Array.from(name || "").find(function (c) { return /[\p{L}\p{N}]/u.test(c); });
     return (first || "?").toUpperCase();
+  }
+
+  // a round picture, or the first letter of the name
+  function picture(box, src, name) {
+    box.textContent = "";
+    if (src) {
+      var img = document.createElement("img");
+      img.alt = "";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = function () { box.textContent = initial(name); };
+      img.src = src;
+      box.appendChild(img);
+    } else {
+      box.textContent = initial(name);
+    }
   }
 
   // one row per person, kept while they stay: pictures do not reload
@@ -66,61 +129,104 @@ body.bottom{justify-content:flex-end}
       pic.className = "pic";
       var name = document.createElement("div");
       name.className = "name";
-      var icons = document.createElement("div");
-      icons.className = "icons";
-      el.append(pic, name, icons);
-      r = { el: el, pic: pic, name: name, icons: icons, avatar: null, text: null, marks: null };
+      el.append(pic, name);
+      r = { el: el, pic: pic, name: name, avatar: null, text: null, marks: null, mark: null, share: null };
       rows.set(p.id, r);
     }
-    if (r.avatar !== p.avatar) {
+    if (r.avatar !== p.avatar || (!p.avatar && r.text !== p.name)) {
       r.avatar = p.avatar;
-      r.pic.textContent = "";
-      if (p.avatar) {
-        var img = document.createElement("img");
-        img.alt = "";
-        img.referrerPolicy = "no-referrer";
-        img.onerror = function () { r.pic.textContent = initial(p.name); };
-        img.src = p.avatar;
-        r.pic.appendChild(img);
-      } else {
-        r.pic.textContent = initial(p.name);
-      }
+      picture(r.pic, p.avatar, p.name);
+      r.marks = null;
     }
     if (r.text !== p.name) {
       r.text = p.name;
       r.name.textContent = p.name;
-      if (!p.avatar) r.pic.textContent = initial(p.name);
     }
     var marks = (p.deafened ? "d" : p.muted ? "m" : "") + (p.sharing ? "s" : "");
     if (r.marks !== marks) {
       r.marks = marks;
-      r.icons.textContent = "";
-      if (p.deafened) r.icons.appendChild(icon("deafened"));
-      else if (p.muted) r.icons.appendChild(icon("muted"));
-      if (p.sharing) r.icons.appendChild(icon("sharing"));
+      if (r.mark) { r.mark.remove(); r.mark = null; }
+      if (p.deafened || p.muted) {
+        r.mark = document.createElement("div");
+        r.mark.className = "mark";
+        r.mark.appendChild(icon(p.deafened ? "deafened" : "muted"));
+        r.pic.appendChild(r.mark);
+      }
+      if (r.share) { r.share.remove(); r.share = null; }
+      if (p.sharing) {
+        r.share = document.createElement("div");
+        r.share.className = "share";
+        r.share.appendChild(icon("sharing"));
+        r.share.appendChild(document.createTextNode("LIVE"));
+        r.el.appendChild(r.share);
+      }
     }
     r.el.classList.toggle("speaking", !!p.speaking);
+    r.el.classList.toggle("me", !!p.me);
     return r.el;
+  }
+
+  // one card per notice; a notice that goes fades first
+  function card(n) {
+    var c = cards.get(n.id);
+    if (c) return c.el;
+    var el = document.createElement("div");
+    el.className = "notice";
+    var pic = document.createElement("div");
+    pic.className = "pic";
+    picture(pic, n.icon, n.title);
+    var text = document.createElement("div");
+    text.className = "text";
+    var title = document.createElement("div");
+    title.className = "title";
+    title.textContent = n.title;
+    var bodyText = document.createElement("div");
+    bodyText.className = "body";
+    bodyText.textContent = n.body;
+    text.append(title, bodyText);
+    var time = document.createElement("div");
+    time.className = "time";
+    el.append(pic, text, time);
+    cards.set(n.id, { el: el });
+    return el;
+  }
+
+  function place(box, list, make) {
+    for (var i = 0; i < list.length; i++) {
+      var el = make(list[i]);
+      if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+    }
   }
 
   window.__zrzurOverlay = {
     draw: function (s) {
       var corner = s.corner | 0;
       var right = corner === 1 || corner === 3;
-      // the corner is on the screen: the same side in either direction
-      body.className = (right ? "right" : "left") + (corner >= 2 ? " bottom" : "");
       document.documentElement.dir = s.rtl ? "rtl" : "ltr";
-      // in a right-to-left page, flex-start is the right side
-      if (s.rtl) body.className = (right ? "left" : "right") + (corner >= 2 ? " bottom" : "");
+      // the corner is on the screen: the same side in either direction
+      // (in a right-to-left page, flex-start is the right side)
+      var start = s.rtl ? !right : right;
+      body.className = (start ? "right" : "left") + (corner >= 2 ? " bottom" : "");
+
+      var people = s.people || [];
       var seen = new Set();
-      var list = s.people || [];
-      for (var i = 0; i < list.length; i++) {
-        var el = row(list[i]);
-        seen.add(list[i].id);
-        if (body.children[i + 1] !== el) body.insertBefore(el, body.children[i + 1] || null);
-      }
+      people.forEach(function (p) { seen.add(p.id); });
+      place(peopleBox, people, row);
       rows.forEach(function (r, id) {
         if (!seen.has(id)) { r.el.remove(); rows.delete(id); }
+      });
+
+      var notices = s.notices || [];
+      var live = new Set();
+      notices.forEach(function (n) { live.add(n.id); });
+      // newest nearest the corner's edge
+      var ordered = corner >= 2 ? notices : notices.slice().reverse();
+      place(noticeBox, ordered, card);
+      cards.forEach(function (c, id) {
+        if (live.has(id) || c.leaving) return;
+        c.leaving = true;
+        c.el.classList.add("leaving");
+        setTimeout(function () { c.el.remove(); cards.delete(id); }, 200);
       });
     },
   };

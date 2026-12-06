@@ -1,6 +1,7 @@
 /**
  * The game overlay (`src-tauri/src/overlay.rs`): the page says who is in its
- * call, the app shows them in a corner over a game (Windows).
+ * call, the app shows them in a corner over a game (Windows). Message
+ * notifications reach it from notifications.ts.
  *
  * `update(call)` takes `{ channel, people: [{ id, name, avatar, speaking,
  * muted, deafened, me, sharing }] }`, or `null` when the call ends. It may
@@ -64,6 +65,6 @@ export const overlay = Object.freeze({
     waiting = plain(call);
     if (!timer) send();
   },
-  /** `{ available, on, always, speakingOnly, corner }` */
+  /** `{ available, on, always, speakingOnly, notices, corner }` */
   state: (): Promise<unknown> => invoke("overlay", { op: "state" }),
 });

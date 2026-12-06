@@ -43,6 +43,9 @@ pub struct Config {
     pub overlay_always: bool,
     /// ... listing only who is speaking
     pub overlay_speaking_only: bool,
+    /// ... and message notifications over a game (Windows keeps its own
+    /// quiet while a game is in front)
+    pub overlay_notices: bool,
     /// 0 top left, 1 top right, 2 bottom left, 3 bottom right (a number
     /// of any kind in the file: it is rounded and bounded where used)
     pub overlay_corner: f64,
@@ -65,6 +68,7 @@ impl Default for Config {
             overlay: true,
             overlay_always: false,
             overlay_speaking_only: false,
+            overlay_notices: true,
             overlay_corner: 0.0,
             other: Map::new(),
         }
