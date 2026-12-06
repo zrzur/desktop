@@ -44,6 +44,10 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_SHARED_BUFFER_ACCESS_READ_ONLY,
 };
 
+/// The highest frame rate a share is captured at: 120 for level 3 servers
+/// (1080p · 120 FPS); a screen refreshing slower gives fewer frames
+pub const MAX_FPS: u32 = 120;
+
 /// Slots the frames go into in turn: the page copies a frame out as soon as
 /// it hears of it, two more frames are written before that slot is reused
 const SLOTS: usize = 3;
@@ -714,7 +718,7 @@ pub fn start(app: &AppHandle, id: &str, fps: u32) -> Result<Started, String> {
         buffer: None,
         next_slot: 0,
         seq: 0,
-        interval: Duration::from_micros(1_000_000 / fps.clamp(1, 60) as u64),
+        interval: Duration::from_micros(1_000_000 / fps.clamp(1, MAX_FPS) as u64),
         last: None,
     }));
 
@@ -765,7 +769,7 @@ pub fn set_rate(session: u32, fps: u32) {
     if let Some(c) = CURRENT.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         if c.session == session {
             if let Ok(mut f) = c.frames.lock() {
-                f.interval = Duration::from_micros(1_000_000 / fps.clamp(1, 60) as u64);
+                f.interval = Duration::from_micros(1_000_000 / fps.clamp(1, MAX_FPS) as u64);
             }
         }
     }

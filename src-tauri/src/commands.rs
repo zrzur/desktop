@@ -302,7 +302,7 @@ pub async fn screen_start(
 ) -> Result<serde_json::Value, String> {
     #[cfg(windows)]
     {
-        let started = crate::screen::start(&app, &id, fps.clamp(1, 60))?;
+        let started = crate::screen::start(&app, &id, fps.clamp(1, crate::screen::MAX_FPS))?;
         serde_json::to_value(started).map_err(|e| e.to_string())
     }
     #[cfg(not(windows))]
@@ -313,7 +313,7 @@ pub async fn screen_start(
 #[allow(unused_variables)]
 pub async fn screen_rate(session: u32, fps: u32) {
     #[cfg(windows)]
-    crate::screen::set_rate(session, fps.clamp(1, 60));
+    crate::screen::set_rate(session, fps.clamp(1, crate::screen::MAX_FPS));
 }
 
 #[tauri::command]

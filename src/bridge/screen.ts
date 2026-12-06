@@ -416,7 +416,7 @@ export function installScreenShare(): void {
           width: { min: 2, max: size.w },
           height: { min: 2, max: size.h },
           aspectRatio: { min: 1 / size.h, max: size.w },
-          frameRate: { min: 1, max: 60 },
+          frameRate: { min: 1, max: 120 },
           resizeMode: ["none", "crop-and-scale"],
           displaySurface: started.surface,
           logicalSurface: true,
