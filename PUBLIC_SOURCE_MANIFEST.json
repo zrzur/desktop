@@ -370,8 +370,8 @@
     },
     {
       "path": "docs/MIGRATION-TAURI.md",
-      "sha256": "b0084239ebc56bc5c3bdac1a9e94c8673aaba9a9afe61166aa287b55dc8b85a8",
-      "bytes": 13869,
+      "sha256": "506990dbf655e3e250409f5ba7439b5b7b78213b84b894d0ae774d9133e25386",
+      "bytes": 14558,
       "category": "public-documentation"
     },
     {
@@ -436,8 +436,8 @@
     },
     {
       "path": "src-tauri/Cargo.toml",
-      "sha256": "7c41ceacb38ab55420a5c7ad53816014176d2ff6b290caf3f910dd0e43a92c81",
-      "bytes": 3397,
+      "sha256": "3b2145d36592bc57945e4d1361f622a1f35cd0c33e02d677ba2622aff94bf84a",
+      "bytes": 3565,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -826,8 +826,8 @@
     },
     {
       "path": "src-tauri/src/main.rs",
-      "sha256": "f930c089ed3dd14dc6971b306ae7e04a300cd1ba03b5466c40d8029a767a2246",
-      "bytes": 14278,
+      "sha256": "595151d315a528b09c9cbf1e29ea0e3ac50345c3dfbb1497432b18644659c2b3",
+      "bytes": 14389,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -838,8 +838,8 @@
     },
     {
       "path": "src-tauri/src/overlay.rs",
-      "sha256": "def601a575c35572bfea7da4c231e23ac37778d3b960dbbdd2c6c155f7466510",
-      "bytes": 23088,
+      "sha256": "7a054a7e4834e5dfa9a540db89f109746d31c6dc8ede59193fc3c10c7401d45e",
+      "bytes": 23135,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -856,8 +856,8 @@
     },
     {
       "path": "src-tauri/src/sign_in.rs",
-      "sha256": "3d5f11a917fbb44682e4b714c3284fb675bd3bb7af373d5c10891043e77b5074",
-      "bytes": 8146,
+      "sha256": "56a8e4dcb256e243b2cf006907c62bb54b2e6e7b3ecac7c8b07b3ad8f230a3f0",
+      "bytes": 8189,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -886,14 +886,14 @@
     },
     {
       "path": "src-tauri/src/webview.rs",
-      "sha256": "ee6eb2ab2f0565b3722693b93d3d5fd93e2b5da511724d771776501ffe19dfef",
-      "bytes": 14575,
+      "sha256": "99fe2bb9c693b85fe58d03b585a0475dfe49b92a79b4a7a5c7fc280362eeb46e",
+      "bytes": 17410,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src-tauri/src/window.rs",
-      "sha256": "d9b379e574b00540cff42035960fc4eaa6766f742709bd49eb0086a54a64bc3b",
-      "bytes": 20180,
+      "sha256": "45b03bf15ffab94eaa67d65694c6da91c5896c7e27d0c753f1bd0a946dae96e8",
+      "bytes": 20223,
       "category": "product-source-or-build-manifest"
     },
     {
