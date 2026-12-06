@@ -112,9 +112,9 @@ pub fn memory_level(_w: &WebviewWindow, _low: bool) {}
 /// password saving, the link address at the bottom, browser keys (find,
 /// print, history, dev tools…), swipe back, Edge's own error page. The
 /// right-click menu keeps only what an app has (cut, copy, paste, select
-/// all, emoji, spelling, copy a link or a picture) and shows nothing where
-/// there is nothing to edit, select or copy; the web app draws its own
-/// menus on messages and people.
+/// all, emoji, spelling, copy a link) and shows nothing where there is
+/// nothing to edit, select or copy, a picture included; the web app draws
+/// its own menus on messages, files and people.
 #[cfg(windows)]
 pub fn app_not_browser(w: &WebviewWindow) {
     use webview2_com::ContextMenuRequestedEventHandler;
@@ -157,10 +157,10 @@ pub fn app_not_browser(w: &WebviewWindow) {
             target.IsEditable(&mut editable)?;
             target.HasSelection(&mut selection)?;
             target.HasLinkUri(&mut link)?;
-            let mut kind = COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_PAGE;
-            target.Kind(&mut kind)?;
-            let image = kind == COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_IMAGE;
-            if !editable.as_bool() && !selection.as_bool() && !link.as_bool() && !image {
+            // a picture alone gets no menu either (owner, 2026-12-06: "Copy
+            // image… More tools" is a browser's); the web app has its own
+            // menus on messages, files and people
+            if !editable.as_bool() && !selection.as_bool() && !link.as_bool() {
                 return args.SetHandled(true);
             }
             let items = args.MenuItems()?;
@@ -197,7 +197,12 @@ pub fn app_not_browser(w: &WebviewWindow) {
                 let mut name = windows_core::PWSTR::null();
                 item.Name(&mut name)?;
                 let name = webview2_com::take_pwstr(name);
-                if BROWSER.contains(&name.as_str()) {
+                // a submenu is a browser's ("More tools", writing direction)
+                let mut kind = COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND;
+                item.Kind(&mut kind)?;
+                if BROWSER.contains(&name.as_str())
+                    || kind == COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SUBMENU
+                {
                     items.RemoveValueAtIndex(i)?;
                 }
             }
