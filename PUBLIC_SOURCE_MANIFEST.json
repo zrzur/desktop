@@ -886,8 +886,8 @@
     },
     {
       "path": "src-tauri/src/webview.rs",
-      "sha256": "99fe2bb9c693b85fe58d03b585a0475dfe49b92a79b4a7a5c7fc280362eeb46e",
-      "bytes": 17410,
+      "sha256": "7261c0d8934ce05264fef2231fe616640186bba2683111a6f28e68ad95d0b298",
+      "bytes": 17718,
       "category": "product-source-or-build-manifest"
     },
     {
