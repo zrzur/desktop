@@ -8,11 +8,13 @@ use std::process::Command;
 /// Every command of the app. `capabilities/` and the capability made at
 /// start-up (main.rs) say which window and which page may call which.
 pub const COMMANDS: &[&str] = &[
+    "config_get",
     "config_set",
     "autostart_get",
     "autostart_set",
     "window_minimise",
     "window_maximise",
+    "window_zoom",
     "window_drag",
     "window_close",
     "window_focus",

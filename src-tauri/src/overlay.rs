@@ -419,9 +419,9 @@ mod native {
     use windows_sys::Win32::System::Threading::GetCurrentProcessId;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindowLongPtrW,
-        GetWindowRect, GetWindowThreadProcessId, IsZoomed, SetWindowLongPtrW, SetWindowPos,
-        ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        SW_HIDE, SW_SHOWNOACTIVATE, WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, IsZoomed, SetWindowLongPtrW,
+        SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
         WS_EX_TRANSPARENT,
     };
 
@@ -533,9 +533,12 @@ mod native {
             }
             let mut pid = 0u32;
             GetWindowThreadProcessId(fg, &mut pid);
+            // Zrzur's own window in front; not the tray's hidden window,
+            // which takes the front while its menu is open (the overlay's
+            // preview from that menu would never show)
             if pid == GetCurrentProcessId() {
                 return Front {
-                    ours: true,
+                    ours: IsWindowVisible(fg) != 0,
                     ..Default::default()
                 };
             }

@@ -1,8 +1,9 @@
 //! Who this build is. A normal build is "Zrzur" (`cc.zrzur.ZrzurDesktop`).
 //! A preview build (`ZRZUR_PREVIEW=1` at build time, with
-//! `tauri.preview.conf.json`) is "Zrzur Preview": its own name, settings
-//! folder, notification id, single-instance lock and link scheme, so it
-//! installs and runs beside the released app without touching it.
+//! `tauri.preview.conf.json`) is also called "Zrzur" (owner, 2026-12-06:
+//! no "Preview" in what people see), but keeps its own settings folder,
+//! notification id, single-instance lock and link scheme, so it installs
+//! and runs beside the released (Electron) app without touching it.
 
 #[cfg(not(zrzur_preview))]
 mod values {
@@ -13,7 +14,7 @@ mod values {
 
 #[cfg(zrzur_preview)]
 mod values {
-    pub const NAME: &str = "Zrzur Preview";
+    pub const NAME: &str = "Zrzur";
     pub const APP_ID: &str = "cc.zrzur.ZrzurPreview";
     pub const DIR: &str = "Zrzur Preview";
 }
@@ -26,13 +27,9 @@ pub const APP_ID: &str = values::APP_ID;
 /// The folder under the system's config folder that holds the settings
 pub const DIR: &str = values::DIR;
 
-/// The app's name in the tray: the translated one, or the preview's own
+/// The app's name in the tray, translated
 pub fn title(translated: String) -> String {
-    if cfg!(zrzur_preview) {
-        NAME.into()
-    } else {
-        translated
-    }
+    translated
 }
 
 /// The link scheme this build answers to

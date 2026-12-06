@@ -95,7 +95,15 @@ pub fn open(app: &AppHandle, address: Url, home: Url) {
             Err(_) => return,
         };
     }
+    // the main window's switches: WebView2 refuses a second web view with
+    // other ones, and the window would never open
+    let args = {
+        let shared = app.state::<crate::Shared>();
+        let config = shared.config.lock().unwrap();
+        crate::window::browser_args(&config)
+    };
     let built = builder
+        .additional_browser_args(&args)
         .title(crate::identity::NAME)
         .inner_size(520.0, 760.0)
         .min_inner_size(360.0, 480.0)
@@ -130,8 +138,11 @@ pub fn open(app: &AppHandle, address: Url, home: Url) {
         // links in the sign-in page that open new windows go nowhere
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .build();
-    if let Ok(w) = built {
-        let _ = w.set_focus();
+    match built {
+        Ok(w) => {
+            let _ = w.set_focus();
+        }
+        Err(e) => eprintln!("sign-in window: {e}"),
     }
 }
 

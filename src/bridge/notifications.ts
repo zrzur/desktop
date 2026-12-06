@@ -8,7 +8,13 @@ import { expose, fire } from "./ipc";
 import type { Versions } from "./types";
 
 const notices = new Map<number, SystemNotification>();
-let lastNotice = 0;
+/**
+ * Ids go on from where the last page stopped (the app keeps the system's
+ * notifications, by id, across reloads): each page starts at its own
+ * time in tenths of a second, so a click on an older notification never
+ * opens another one's chat. Fits the app's u32 for years.
+ */
+let lastNotice = Math.floor(Date.now() / 100) % 0xc000_0000;
 let platform = "";
 
 /**

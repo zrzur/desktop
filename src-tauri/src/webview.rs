@@ -73,6 +73,9 @@ pub fn app_not_browser(w: &WebviewWindow) {
             if let Ok(s3) = s.cast::<ICoreWebView2Settings3>() {
                 let _ = s3.SetAreBrowserAcceleratorKeysEnabled(false);
             }
+            // zoom and reload keys are the bridge's (frame.ts), one way on
+            // every system
+            let _ = s.SetIsZoomControlEnabled(false);
             if let Ok(s4) = s.cast::<ICoreWebView2Settings4>() {
                 let _ = s4.SetIsGeneralAutofillEnabled(false);
                 let _ = s4.SetIsPasswordAutosaveEnabled(false);

@@ -3,8 +3,10 @@
 Status: in progress on branch `feat/tauri-2` (started 2026-12-05).
 
 **Two apps for now (owner, 2026-12-05).** The Electron app stays as it is
-(`main`, untouched). The Tauri app is built and tested beside it as
-**Zrzur Preview** until it works fully; see *Preview build* below.
+(`main`, untouched). The Tauri app is built and tested beside it as a
+*preview build* until it works fully; see *Preview build* below. Since
+2026-12-06 the preview build is also called **Zrzur** (owner: no "Preview"
+in what people see).
 Decision: the owner chose Tauri 2 as the only desktop framework (workspace
 `docs/DECISIONS.md`, D9). This file is the audit, the feature-parity list and
 the record of what moved where. Keep it current while the work goes on.
@@ -145,8 +147,9 @@ the platform cannot do it (see *Platform limits*).
   for apps by default; needs ScreenCaptureKit or WebKit's own capture, to do
   with a Mac at hand).
 - **Testing on a Mac:** "Desktop builds" → Run workflow on the branch, with
-  *preview* ticked: the .dmg installs **Zrzur Preview** (own name, id,
-  settings, `zrzur-preview://`) beside the released app. Signed ad hoc, so
+  *preview* ticked: the .dmg holds the test build (id, settings and
+  `zrzur-preview://` of its own; also named Zrzur.app, so it replaces an
+  installed Zrzur.app: keep the released one elsewhere while testing). Signed ad hoc, so
   macOS asks once (right click → Open). Locally on a Mac:
   `ZRZUR_PREVIEW=1 pnpm tauri build --config src-tauri/tauri.preview.conf.json`.
 - **Type-checking for macOS on Windows** (no linking): one C helper
@@ -185,12 +188,15 @@ secret; it is never in the repository. To do.
 ## Preview build (beside the Electron app)
 
 `ZRZUR_PREVIEW=1 pnpm tauri build --config src-tauri/tauri.preview.conf.json`
-builds **Zrzur Preview** (`src/identity.rs`): its own name, identifier
-`cc.zrzur.ZrzurPreview`, settings folder `%APPDATA%\Zrzur Preview`,
-notification id, single-instance lock and link scheme `zrzur-preview://`,
-an NSIS installer without the hook that offers to remove the Electron app.
-It installs and runs next to the released Zrzur, which keeps `zrzur://`,
-its settings and its shortcuts. Sign-in is separate (another web engine).
+builds the preview (`src/identity.rs`): named **Zrzur** like the released
+app (program `zrzur.exe`, installed in `%LOCALAPPDATA%\Zrzur`), but with
+its own identifier `cc.zrzur.ZrzurPreview`, settings folder
+`%APPDATA%\Zrzur Preview`, notification id, single-instance lock and link
+scheme `zrzur-preview://`, and an NSIS installer without the hook that
+offers to remove the Electron app. It runs next to the released Electron
+Zrzur (`%LOCALAPPDATA%\zrzur_desktop`), which keeps `zrzur://` and its
+settings; the Start menu and desktop shortcut `Zrzur` now open the Tauri
+app. Sign-in is separate (another web engine).
 
 ## Game overlay
 

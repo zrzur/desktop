@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       preview:
-        description: Zrzur Preview (own name and settings; installs beside the released app, for testing)
+        description: Test build (also named Zrzur, own id, settings and program; installs beside the released app on Windows)
         type: boolean
         default: false
   # a manual run needs the file on main; until then a change to this file on
@@ -41,9 +41,9 @@ jobs:
     # the test build has its own name, id and program (tauri.preview.conf.json)
     env:
       PREVIEW: ${{ inputs.preview && '1' || '' }}
-      APP: ${{ inputs.preview && 'Zrzur Preview' || 'Zrzur' }}
+      APP: Zrzur
       APP_ID: ${{ inputs.preview && 'cc.zrzur.ZrzurPreview' || 'cc.zrzur.ZrzurDesktop' }}
-      APP_BIN: ${{ inputs.preview && 'zrzur-preview' || 'zrzur-desktop' }}
+      APP_BIN: ${{ inputs.preview && 'zrzur' || 'zrzur-desktop' }}
     strategy:
       fail-fast: false
       matrix:
@@ -116,7 +116,7 @@ jobs:
           if [ -n "$PREVIEW" ]; then
             export ZRZUR_PREVIEW=1
             args+=(--config src-tauri/tauri.preview.conf.json)
-            echo "Zrzur Preview"
+            echo "test build (cc.zrzur.ZrzurPreview)"
           fi
           if [ -n "$UPDATER_PUBKEY" ] && [ -n "$UPDATE_FEED" ] && [ -n "$UPDATER_KEY" ]; then
             export ZRZUR_UPDATER_PUBKEY="$UPDATER_PUBKEY" ZRZUR_UPDATE_FEED="$UPDATE_FEED"

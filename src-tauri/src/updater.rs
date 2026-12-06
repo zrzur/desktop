@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const PUBKEY: Option<&str> = option_env!("ZRZUR_UPDATER_PUBKEY");
@@ -59,7 +59,9 @@ pub async fn update_check(
     let Some((_, feed)) = settings() else {
         return Ok(None);
     };
-    if crate::window::starts_hidden(&app.state::<crate::Shared>().config.lock().unwrap()) {
+    // not at the system start (the window stays in the tray, nobody would
+    // see the offer); a start by hand checks, also with "start minimised"
+    if std::env::args().any(|a| a == "--hidden") {
         return Ok(None);
     }
     let updater = app
@@ -113,8 +115,5 @@ pub async fn update_install(
             log::error!("update failed: {e}");
             e.to_string()
         })?;
-    app.state::<crate::Shared>()
-        .quitting
-        .store(true, std::sync::atomic::Ordering::Relaxed);
-    app.restart();
+    crate::restart(&app);
 }

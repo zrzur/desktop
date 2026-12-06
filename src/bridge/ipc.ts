@@ -5,11 +5,13 @@
  */
 
 export type Command =
+  | "config_get"
   | "config_set"
   | "autostart_get"
   | "autostart_set"
   | "window_minimise"
   | "window_maximise"
+  | "window_zoom"
   | "window_drag"
   | "window_close"
   | "window_focus"

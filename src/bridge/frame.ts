@@ -32,9 +32,10 @@ export function installFrame(versions: Versions, config: DesktopConfig): void {
       true,
     );
   }
-  // F5 and Ctrl+R reload, as in the Electron app (WebView2 has them
-  // already; macOS has them in the View menu)
-  if (versions.platform === "linux") {
+  // F5 and Ctrl+R reload, as in the Electron app (macOS has them in the
+  // View menu). Windows: the browser keys are off in WebView2 (no find,
+  // print, history), so reload and zoom are handled here.
+  if (versions.platform === "linux" || versions.platform === "win32") {
     addEventListener(
       "keydown",
       (e) => {
@@ -46,4 +47,38 @@ export function installFrame(versions: Versions, config: DesktopConfig): void {
       true,
     );
   }
+  if (versions.platform === "win32") installZoom();
+}
+
+/** Ctrl and + / - / 0, Ctrl and the wheel: the page's zoom (commands.rs) */
+function installZoom(): void {
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (!e.ctrlKey || e.altKey || e.metaKey) return;
+      // by the key's place too: "+" sits on "=" on US keyboards and on its
+      // own key on German ones; the number pad has both
+      const step =
+        e.key === "+" || e.key === "=" || e.code === "NumpadAdd"
+          ? 1
+          : e.key === "-" || e.code === "NumpadSubtract"
+            ? -1
+            : e.key === "0" || e.code === "Numpad0"
+              ? 0
+              : undefined;
+      if (step === undefined) return;
+      e.preventDefault();
+      fire("window_zoom", { step });
+    },
+    true,
+  );
+  addEventListener(
+    "wheel",
+    (e) => {
+      if (!e.ctrlKey || e.deltaY === 0) return;
+      e.preventDefault();
+      fire("window_zoom", { step: e.deltaY < 0 ? 1 : -1 });
+    },
+    { capture: true, passive: false },
+  );
 }

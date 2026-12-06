@@ -5,13 +5,36 @@
 //! update step, any other page nothing.
 
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
 
 use tauri::{AppHandle, State, UserAttentionType, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::{keys, tray, window, Shared};
 
+/// The settings now: the start data the bridge was given is the window's
+/// first one, old after a change and a reload
+#[tauri::command]
+pub fn config_get(shared: State<Shared>) -> serde_json::Value {
+    serde_json::to_value(shared.config.lock().unwrap().snapshot()).unwrap_or_default()
+}
+
+/// The page's zoom: Ctrl and plus / minus / 0, Ctrl and the wheel (the
+/// bridge reads the keys; WebView2's own are off with the browser keys).
+/// One step is 10 %, from 50 % to 300 %; 0 is back to 100 %.
+#[tauri::command]
+pub fn window_zoom(window: WebviewWindow, step: i32) {
+    static ZOOM: std::sync::Mutex<f64> = std::sync::Mutex::new(1.0);
+    let mut z = ZOOM.lock().unwrap();
+    *z = if step == 0 {
+        1.0
+    } else {
+        ((*z + 0.1 * f64::from(step.signum())) * 10.0).round() / 10.0
+    }
+    .clamp(0.5, 3.0);
+    let _ = window.set_zoom(*z);
+}
+
+/// A setting changed in the page (Desktop settings)
 #[tauri::command]
 pub fn config_set(config: serde_json::Value, shared: State<Shared>, app: AppHandle) {
     let language_changed = {
@@ -98,9 +121,8 @@ pub fn set_badge_count(count: i64, window: WebviewWindow, app: AppHandle) {
 
 /// Settings that need a restart offer one (Desktop settings page)
 #[tauri::command]
-pub fn relaunch(app: AppHandle, shared: State<Shared>) {
-    shared.quitting.store(true, Ordering::Relaxed);
-    app.restart();
+pub fn relaunch(app: AppHandle) {
+    crate::restart(&app);
 }
 
 // --- self-test: started with ZRZUR_DESKTOP_SELFTEST=<file>, the page reports

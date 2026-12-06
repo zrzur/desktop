@@ -4,12 +4,12 @@
 //! the same `window.native` and `window.desktopConfig` as before (bridge), so
 //! the web app needs no change.
 //!
-//! Map: `window` the main window · `webview` per-system web view details ·
-//! `bridge` the page's script · `commands` what the page may ask · `tray`,
-//! `menu` · `config` the settings file · `deep_link`, `sign_in`, `app_url`,
-//! `window_place` the rules ported from the Electron app with their tests ·
+//! Map: `window` the main window Â· `webview` per-system web view details Â·
+//! `bridge` the page's script Â· `commands` what the page may ask Â· `tray`,
+//! `menu` Â· `config` the settings file Â· `deep_link`, `sign_in`, `app_url`,
+//! `window_place` the rules ported from the Electron app with their tests Â·
 //! `screen`, `loopback`, `toast` Windows' own screen sharing, sound and
-//! notifications · `keys` game keys · `power` lock and sleep · `updater`.
+//! notifications Â· `keys` game keys Â· `power` lock and sleep Â· `updater`.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -69,6 +69,8 @@ pub struct Shared {
     pub low_memory: AtomicBool,
     /// The window is off screen (hidden in the tray or minimised)
     pub off_screen: AtomicBool,
+    /// The window has been on screen once (maximised then, if it was)
+    pub revealed: AtomicBool,
     /// A link that came before the window was there
     pub pending_link: Mutex<Option<Url>>,
 }
@@ -83,6 +85,32 @@ pub fn quit(app: &AppHandle) {
     }
     app.state::<Shared>().config.lock().unwrap().save();
     app.exit(0);
+}
+
+/// Start again (a setting that needs it, an update). Not with the first
+/// start's `--hidden` (the system start) or link: the app would come back
+/// in the tray, which looks like a crash, or reopen an old link.
+pub fn restart(app: &AppHandle) -> ! {
+    app.state::<Shared>()
+        .quitting
+        .store(true, Ordering::Relaxed);
+    if let Some(w) = window::main_window(app) {
+        window::remember_place(&w);
+    }
+    app.state::<Shared>().config.lock().unwrap().save();
+    app.cleanup_before_exit();
+    let mut env = app.env();
+    let mut first = true;
+    env.args_os.retain(|a| {
+        // the program itself stays
+        let keep = first || {
+            let a = a.to_string_lossy();
+            a != "--hidden" && !a.contains("://")
+        };
+        first = false;
+        keep
+    });
+    tauri::process::restart(&env)
 }
 
 /// A `zrzur://` link: the app opens on that page (deep_link.rs decides
@@ -112,11 +140,13 @@ fn page_capability(home: &Url) -> CapabilityBuilder {
         .remote(format!("{origin}/*"))
         .window(MAIN);
     for cmd in [
+        "config-get",
         "config-set",
         "autostart-get",
         "autostart-set",
         "window-minimise",
         "window-maximise",
+        "window-zoom",
         "window-drag",
         "window-close",
         "window-focus",
@@ -195,15 +225,18 @@ fn main() {
             quitting: AtomicBool::new(false),
             low_memory: AtomicBool::new(false),
             off_screen: AtomicBool::new(false),
+            revealed: AtomicBool::new(false),
             pending_link: Mutex::new(None),
         })
         .manage(updater::Pending::default())
         .invoke_handler(tauri::generate_handler![
+            commands::config_get,
             commands::config_set,
             commands::autostart_get,
             commands::autostart_set,
             commands::window_minimise,
             commands::window_maximise,
+            commands::window_zoom,
             commands::window_drag,
             commands::window_close,
             commands::window_focus,
@@ -316,6 +349,12 @@ fn main() {
                         if to_tray && !shared.quitting.load(Ordering::Relaxed) {
                             api.prevent_close();
                             window::hide_to_tray(&w);
+                        } else {
+                            // the whole app: the overlay's window (made
+                            // during a call) would keep it running without
+                            // a page behind it
+                            api.prevent_close();
+                            quit(app);
                         }
                     }
                     WindowEvent::Moved(_) => window::remember_place(&w),

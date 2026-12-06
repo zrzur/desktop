@@ -24,6 +24,8 @@ pub fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
 /// Back on screen and in front (tray, notification click, second start, link)
 pub fn bring_back(app: &AppHandle) {
     if let Some(w) = main_window(app) {
+        // after a hidden start: maximised again if it was
+        reveal(&w);
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
@@ -38,9 +40,17 @@ pub fn hide_to_tray(w: &WebviewWindow) {
     tray::refresh(w.app_handle());
 }
 
+/// The tray icon's click: away when it is in front, else back to the front
+/// (minimised or behind other windows it comes back, not into the tray)
 pub fn toggle(app: &AppHandle) {
     match main_window(app) {
-        Some(w) if w.is_visible().unwrap_or(false) => hide_to_tray(&w),
+        Some(w)
+            if w.is_visible().unwrap_or(false)
+                && !w.is_minimized().unwrap_or(false)
+                && w.is_focused().unwrap_or(false) =>
+        {
+            hide_to_tray(&w)
+        }
         _ => bring_back(app),
     }
 }
@@ -369,9 +379,12 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
                     k.stop();
                 }
             }
+            // the first page only: a later load (a reload after a crash,
+            // the offline page trying again) must not pull the window out
+            // of the tray in front of a game
             if payload.event() == PageLoadEvent::Finished
                 && !hidden
-                && !w.is_visible().unwrap_or(true)
+                && !w.state::<Shared>().revealed.load(Ordering::Relaxed)
             {
                 reveal(&w);
             }
@@ -411,8 +424,12 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
     Ok(window)
 }
 
-/// The page has painted: on screen, maximised if it was
+/// The first time on screen (the page has painted, or the first trip out of
+/// the tray after a hidden start): maximised if it was
 fn reveal(w: &WebviewWindow) {
+    if w.state::<Shared>().revealed.swap(true, Ordering::Relaxed) {
+        return;
+    }
     let maximised = w
         .state::<Shared>()
         .config
@@ -438,9 +455,14 @@ pub fn starts_hidden(config: &crate::config::Config) -> bool {
 pub fn remember_place(w: &WebviewWindow) {
     let shared = w.state::<Shared>();
     let mut c = shared.config.lock().unwrap();
+    // minimised or in the tray says nothing of maximised (Windows counts a
+    // minimised window as not maximised): keep what was known
+    if w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(false) {
+        return;
+    }
     let maximised = w.is_maximized().unwrap_or(false);
     c.window_state.is_maximised = maximised;
-    if maximised || w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(false) {
+    if maximised {
         return;
     }
     let scale = w.scale_factor().unwrap_or(1.0);
