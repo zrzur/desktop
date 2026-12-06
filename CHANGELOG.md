@@ -25,6 +25,8 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 - Build tools (Electron Forge, its makers and ESLint) use patched dependency releases. ([#44](https://github.com/zrzur/desktop/pull/44))
 
+- A download can no longer replace an existing file in your Downloads folder when many files share its name.
+
 ## [26.3.3] - 2026-11-29
 
 - Notifications: Zrzur's own on Windows, an unread count on every system, a click that brings the window back; on Linux the app goes by its package's desktop entry.

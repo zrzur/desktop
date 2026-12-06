@@ -168,6 +168,16 @@ pub fn download_place(dir: &Path, suggested: &Path, url: &Url) -> PathBuf {
         candidate = dir.join(format!("{stem} ({n}){ext}"));
         n += 1;
     }
+    // past the numbered names: a time-stamped name, never an existing file
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let mut k = 0u32;
+    while candidate.exists() {
+        candidate = dir.join(format!("{stem} ({stamp}-{k}){ext}"));
+        k += 1;
+    }
     candidate
 }
 
@@ -527,6 +537,23 @@ mod tests {
         ] {
             assert!(!may_show(&Url::parse(no).unwrap(), &home), "{no}");
         }
+    }
+
+    #[test]
+    fn downloads_never_return_an_existing_name_at_the_cap() {
+        let dir = std::env::temp_dir().join(format!("zrzur-dl-cap-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let url = Url::parse("https://cdn.zrzur.com/a/photo.png").unwrap();
+        std::fs::write(dir.join("photo.png"), b"x").unwrap();
+        for i in 1..1000 {
+            std::fs::write(dir.join(format!("photo ({i}).png")), b"x").unwrap();
+        }
+        let got = download_place(&dir, Path::new("photo.png"), &url);
+        let free = !got.exists();
+        let inside = got.parent() == Some(dir.as_path());
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(free, "returned an existing file: {got:?}");
+        assert!(inside);
     }
 
     #[test]
