@@ -16,19 +16,19 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "14e14a42c8f37a51aea768811576f37d8167293d7bea3398e4f98836d33df950",
-      "bytes": 3128,
+      "sha256": "8abe2b94c51ab1c19f4b67549d6fa7a3050357dfe578a5e78da4d00f9554d337",
+      "bytes": 3288,
       "category": "reviewed-build-and-ci"
     },
     {
       "path": ".github/workflows/desktop-builds.yml",
-      "sha256": "49884970e8cfb410dc9f70e7223ea1ec6b415a1819e7c77f88c5d5fdda22a16b",
-      "bytes": 9216,
+      "sha256": "b53abd1228d0c39626a2710917a7236f9704deeacd271b6bfc1e7a44f73d4c3e",
+      "bytes": 9705,
       "category": "reviewed-build-and-ci"
     },
     {
       "path": ".github/workflows/source-check.yml",
-      "sha256": "db3efc668375219eaeaf72e0c52f7c3dc816e38deca8b1a7c3e12be76601b472",
+      "sha256": "7933abd8f94dfd547a342094045b611d8b989fe5fb72ad09c6bb10ff3e7125b4",
       "bytes": 1109,
       "category": "reviewed-build-and-ci"
     },
@@ -130,8 +130,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "0cc8d3af4ad2d465a815235119a44110aaf2cad030e0791a22df23c4cc8ceba0",
-      "bytes": 24795,
+      "sha256": "e3e5296765e7dc8dbaa1b31fd8a4fdbb8358063f39df96221ed5545ec6a182e7",
+      "bytes": 25106,
       "category": "public-documentation"
     },
     {
@@ -172,13 +172,13 @@
     },
     {
       "path": "README.md",
-      "sha256": "476e55eae4eb0e4cab224a80d6f7e5541f52904fa8fa1d33a83b2b185600ae24",
-      "bytes": 6350,
+      "sha256": "a613bc1652ccc6acce5966dca572b4329d9dbecfbcdeab36a6fdbb4ce6978579",
+      "bytes": 6622,
       "category": "public-documentation"
     },
     {
       "path": "RELEASE.json",
-      "sha256": "034166eeb9eb6b15e56487f85576b23ccd39555803a0c9822d5afe530a2fdd9f",
+      "sha256": "d0a21273ae7f29e3fcfbd24de210d5f84fa96a3684ae3a7bf77455b7d85302db",
       "bytes": 285,
       "category": "product-source-or-build-manifest"
     },
@@ -196,7 +196,7 @@
     },
     {
       "path": "ZRZUR_RELEASE.md",
-      "sha256": "40f8a2a2cca0712056d105d155d8d0e97c1ca961a14af46de3c0d1f0eb17e568",
+      "sha256": "04ca0397628fc9655992785b6821fd3be1c68a7b5ecd4bcce6dec39b84dafe6a",
       "bytes": 1417,
       "category": "public-documentation"
     },
@@ -394,7 +394,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "1ee6b4321acf0299ee0fbd16fbea9af2ca9b2f6ed5d042042ebde8124e16eff2",
+      "sha256": "48e0c1156d397bd7fac2442fa123d75de807840830927629e7c62f1169bb8df9",
       "bytes": 1764,
       "category": "product-source-or-build-manifest"
     },
@@ -430,13 +430,13 @@
     },
     {
       "path": "src-tauri/Cargo.lock",
-      "sha256": "c66ae9eb2884715d126de4ce6efa815811933d7e0ec9e2a6182b7d5eaa6b8ef1",
+      "sha256": "740507e160e3c25ecf20f0cd62b4dd22957b3896224f931b6b84d0e56fee9ca4",
       "bytes": 138120,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src-tauri/Cargo.toml",
-      "sha256": "3b2145d36592bc57945e4d1361f622a1f35cd0c33e02d677ba2622aff94bf84a",
+      "sha256": "ab53fae0533820041b2dffabaa9639199ac28ac8679d5d9a7497afbed404dc5f",
       "bytes": 3565,
       "category": "product-source-or-build-manifest"
     },
@@ -892,8 +892,8 @@
     },
     {
       "path": "src-tauri/src/window.rs",
-      "sha256": "24d43e0d03b6565b8c68ea1b191db386c88a4539b3528b38f20da3811fb9ea5d",
-      "bytes": 20703,
+      "sha256": "94dd1a73c6d0da158abecb42e1d6a0b6ab90b3f094c830705c9f610dc879674c",
+      "bytes": 21841,
       "category": "product-source-or-build-manifest"
     },
     {
