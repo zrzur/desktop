@@ -130,8 +130,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "1fa789d8cfdeb397816d461fe4a0469c59f8d53fddb38ef04fe710ddcb48fd61",
-      "bytes": 24606,
+      "sha256": "0cc8d3af4ad2d465a815235119a44110aaf2cad030e0791a22df23c4cc8ceba0",
+      "bytes": 24795,
       "category": "public-documentation"
     },
     {
@@ -886,14 +886,14 @@
     },
     {
       "path": "src-tauri/src/webview.rs",
-      "sha256": "7261c0d8934ce05264fef2231fe616640186bba2683111a6f28e68ad95d0b298",
-      "bytes": 17718,
+      "sha256": "2ba76ad4d09c921fb685f51a139df3e57d925bf2ed64f1e07c45772cee6485f5",
+      "bytes": 19503,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src-tauri/src/window.rs",
-      "sha256": "917b8517eaf896c94b6c19919adb276f7f87d0beb1dd49c17aacdcbf25aaeab3",
-      "bytes": 20657,
+      "sha256": "24d43e0d03b6565b8c68ea1b191db386c88a4539b3528b38f20da3811fb9ea5d",
+      "bytes": 20703,
       "category": "product-source-or-build-manifest"
     },
     {
