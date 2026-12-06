@@ -10,10 +10,11 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 ### Added
 
-- Game overlay (Windows): who is in your call and who is speaking, in a corner over a game; clicks go through it. Tray › Game overlay.
+- Game overlay (Windows): who is in your call and who is speaking, in a corner over a game; clicks go through it. Tray › Game overlay, or Settings › Desktop: on or off, also over other apps, only who is speaking, the corner, and a preview.
 
 ### Fixed
 
+- Right-clicking a picture opens no browser menu, and the menu for text, links and fields has no browser submenus.
 - A failed update is logged on one line. ([#44](https://github.com/zrzur/desktop/pull/44))
 
 ### Security
