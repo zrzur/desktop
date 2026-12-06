@@ -1,13 +1,10 @@
 //! The game overlay: who is in the call and who is speaking, small, in a
-//! corner over a game (Windows), and message notifications over it (Windows
-//! keeps its own quiet while a game is in front). It must never get in the
-//! game's way:
+//! corner over a game (Windows). It must never get in the game's way:
 //!
 //! - clicks go through it to the game, and it never takes the keyboard;
 //! - it is not in the taskbar or Alt-Tab, and stays above the game;
 //! - it exists only while there is something to show (in a call with
-//!   someone else, or a notice for its six seconds): no window, no web
-//!   view, no memory otherwise.
+//!   someone else): no window, no web view, no memory otherwise.
 //!
 //! It is its own window, not drawn inside the game: nothing is injected, so
 //! anti-cheat has nothing to object to. Games in "borderless" or "windowed
@@ -85,45 +82,6 @@ impl Call {
     }
 }
 
-/// A message notification shown over a game (Windows keeps its own
-/// notifications quiet while a game is in front)
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(default)]
-pub struct Notice {
-    /// Given by the overlay, not the page
-    #[serde(skip_deserializing)]
-    pub id: u64,
-    pub title: String,
-    pub body: String,
-    /// The sender's picture (https only)
-    pub icon: String,
-}
-
-impl Notice {
-    /// Short texts, an https picture only
-    pub fn cleaned(mut self) -> Self {
-        let cut = |s: &str, n: usize| -> String {
-            s.chars()
-                .map(|c| if c.is_control() { ' ' } else { c })
-                .take(n)
-                .collect::<String>()
-                .trim()
-                .to_string()
-        };
-        self.title = cut(&self.title, 80);
-        self.body = cut(&self.body, 180);
-        if !self.icon.starts_with("https://") || self.icon.len() > 2048 {
-            self.icon.clear();
-        }
-        self
-    }
-}
-
-/// How long a notice stays
-const NOTICE_FOR: Duration = Duration::from_secs(6);
-/// At most this many at a time (the newest)
-const MAX_NOTICES: usize = 3;
-
 /// The overlay's settings (in the desktop settings file)
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
@@ -133,8 +91,6 @@ pub struct Settings {
     pub always: bool,
     /// Only who is speaking right now
     pub speaking_only: bool,
-    /// Message notifications over a game
-    pub notices: bool,
     /// 0 top left, 1 top right, 2 bottom left, 3 bottom right
     pub corner: u8,
 }
@@ -145,7 +101,6 @@ impl Settings {
             on: c.overlay,
             always: c.overlay_always,
             speaking_only: c.overlay_speaking_only,
-            notices: c.overlay_notices,
             corner: (c.overlay_corner.round().clamp(0.0, 3.0)) as u8,
         }
     }
@@ -177,9 +132,6 @@ pub fn shown_people(call: Option<&Call>, settings: &Settings) -> Option<Vec<Pers
 #[cfg_attr(not(windows), allow(dead_code))]
 struct Inner {
     call: Option<Call>,
-    /// Message notifications, each until its time
-    notices: Vec<(Notice, Instant)>,
-    next_notice: u64,
     /// A preview from the tray: sample people until then
     demo_until: Option<Instant>,
     #[cfg(windows)]
@@ -219,34 +171,6 @@ impl Overlay {
         self.refresh_soon();
     }
 
-    /// A message notification from the page: over a game only (refresh
-    /// decides), for six seconds, the newest three
-    pub fn notice(self: &Arc<Self>, notice: Notice) {
-        let s = self.settings();
-        if !s.on || !s.notices {
-            return;
-        }
-        let mut notice = notice.cleaned();
-        if notice.title.is_empty() && notice.body.is_empty() {
-            return;
-        }
-        {
-            let mut inner = self.inner.lock().unwrap();
-            inner.next_notice += 1;
-            notice.id = inner.next_notice;
-            inner.notices.push((notice, Instant::now() + NOTICE_FOR));
-            let extra = inner.notices.len().saturating_sub(MAX_NOTICES);
-            inner.notices.drain(..extra);
-        }
-        self.refresh_soon();
-        // gone on time, also without a call (nothing else refreshes then)
-        let me = self.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(NOTICE_FOR + Duration::from_millis(100)).await;
-            me.refresh_soon();
-        });
-    }
-
     /// Sample people for ten seconds, wherever the person is
     pub fn preview(self: &Arc<Self>) {
         self.inner.lock().unwrap().demo_until = Some(Instant::now() + Duration::from_secs(10));
@@ -272,7 +196,6 @@ impl Overlay {
             "on": s.on,
             "always": s.always,
             "speakingOnly": s.speaking_only,
-            "notices": s.notices,
             "corner": s.corner,
         })
     }
@@ -325,26 +248,6 @@ impl Overlay {
         }
     }
 
-    /// The sample message of the preview
-    #[cfg_attr(not(windows), allow(dead_code))]
-    fn demo_notice(&self) -> Notice {
-        let lang = crate::strings::language(
-            &self
-                .app
-                .state::<crate::Shared>()
-                .config
-                .lock()
-                .unwrap()
-                .language,
-        );
-        Notice {
-            id: 0,
-            title: crate::strings::text(lang, "overlayDemoNoticeTitle"),
-            body: crate::strings::text(lang, "overlayDemoNoticeBody"),
-            icon: String::new(),
-        }
-    }
-
     /// The app's language is written right to left
     #[cfg_attr(not(windows), allow(dead_code))]
     fn right_to_left(&self) -> bool {
@@ -369,20 +272,6 @@ impl Overlay {
             demo_call.as_ref().map(|c| c.people.clone())
         } else {
             shown_people(inner.call.as_ref(), &settings)
-        };
-        let now = Instant::now();
-        inner.notices.retain(|(_, until)| *until > now);
-        let notices: Vec<Notice> = if demo {
-            vec![self.demo_notice()]
-        } else if settings.on && settings.notices {
-            inner.notices.iter().map(|(n, _)| n.clone()).collect()
-        } else {
-            Vec::new()
-        };
-        // a notice alone (no call) shows too, without the people
-        let people = match people {
-            None if !notices.is_empty() => Some(Vec::new()),
-            other => other,
         };
         let Some(people) = people else {
             // nothing to show: the window goes, and its memory with it
@@ -439,7 +328,6 @@ impl Overlay {
         if inner.loaded {
             let draw = json!({
                 "people": people,
-                "notices": notices,
                 "corner": settings.corner,
                 "rtl": self.right_to_left(),
             })
@@ -708,12 +596,6 @@ pub async fn overlay(app: AppHandle, op: String, args: Option<Value>) -> Result<
             Ok(Value::Null)
         }
         "state" => Ok(o.state()),
-        "notice" => {
-            let notice = serde_json::from_value::<Notice>(args.unwrap_or(Value::Null))
-                .map_err(|e| e.to_string())?;
-            o.notice(notice);
-            Ok(Value::Null)
-        }
         _ => Err(format!("unknown overlay call: {op}")),
     }
 }
@@ -736,33 +618,8 @@ mod tests {
         on: true,
         always: false,
         speaking_only: false,
-        notices: true,
         corner: 0,
     };
-
-    #[test]
-    fn a_notice_is_cut_and_keeps_only_an_https_picture() {
-        let n = Notice {
-            id: 7,
-            title: format!("a\u{7}b{}", "x".repeat(200)),
-            body: " hi\nthere ".into(),
-            icon: "http://example.com/a.png".into(),
-        }
-        .cleaned();
-        assert_eq!(n.title.chars().count(), 80);
-        assert!(n.title.starts_with("a b"));
-        assert_eq!(n.body, "hi there");
-        assert!(n.icon.is_empty());
-        let ok = Notice {
-            icon: "https://cdn.zrzur.com/a.png".into(),
-            ..Default::default()
-        }
-        .cleaned();
-        assert_eq!(ok.icon, "https://cdn.zrzur.com/a.png");
-        // the page cannot choose the id
-        let from_page: Notice = serde_json::from_value(json!({"id": 99, "title": "t"})).unwrap();
-        assert_eq!(from_page.id, 0);
-    }
 
     #[test]
     fn alone_or_off_shows_nothing() {
