@@ -130,8 +130,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "e38124dfc453b60d4f40b31358446b451ac6b0c2b6e1dbfcc2fa0ba1ba487718",
-      "bytes": 24290,
+      "sha256": "db08f5d8d1ac8adf6fcc3d9a24995764c9bfdc5b7ece73c0d2a61a4e8ae9b219",
+      "bytes": 24393,
       "category": "public-documentation"
     },
     {
@@ -526,8 +526,8 @@
     },
     {
       "path": "src-tauri/pages/overlay.html",
-      "sha256": "21cbfe863d3ef49a95de59b751ad74686fb61433d94963a6b9039b9d3f667543",
-      "bytes": 8177,
+      "sha256": "997006203d3a9f52e403ee6838e14e2e17e78e36ccf5ff3aad77a0bdf2d3a939",
+      "bytes": 8270,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -796,8 +796,8 @@
     },
     {
       "path": "src-tauri/src/config.rs",
-      "sha256": "03f3d56869c5656016aad180bf116747ca7a2b6c03c01bc9259ccff93c24d0f0",
-      "bytes": 10639,
+      "sha256": "c6ade49ac11c24ae90f729d709d04ed1d3ec40e97730d051e8db0a71192ba600",
+      "bytes": 10845,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -838,8 +838,8 @@
     },
     {
       "path": "src-tauri/src/overlay.rs",
-      "sha256": "74663baf230662fa4366e824833f868e82f1873e0f394f7488cc5f6f610056f2",
-      "bytes": 23290,
+      "sha256": "44ae8a07e8fdf46a3b507f2f805d371452a04c2029cfd18a4f36bafd51378e58",
+      "bytes": 23406,
       "category": "product-source-or-build-manifest"
     },
     {
