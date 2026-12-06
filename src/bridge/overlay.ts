@@ -24,7 +24,9 @@ export type OverlayCall = { channel?: string; people: OverlayPerson[] };
 
 const GAP_MS = 100;
 
-let sent = "null";
+// unknown at first: the first update always goes out, a "no call" too (the
+// app may still hold a call from before this page loaded)
+let sent = "";
 let waiting: string | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 

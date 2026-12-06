@@ -379,6 +379,15 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
                 if let Some(k) = w.app_handle().try_state::<keys::Keys>() {
                     k.stop();
                 }
+                // nor a call: the old page's call ended with it, and the new
+                // page only reports a call it joins (the overlay would keep
+                // showing the old one until the app quits)
+                if let Some(o) = w
+                    .app_handle()
+                    .try_state::<std::sync::Arc<crate::overlay::Overlay>>()
+                {
+                    o.set_call(None);
+                }
             }
             // the first page only: a later load (a reload after a crash,
             // the offline page trying again) must not pull the window out

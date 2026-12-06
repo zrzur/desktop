@@ -136,13 +136,22 @@ struct Inner {
     demo_until: Option<Instant>,
     #[cfg(windows)]
     window: Option<WebviewWindow>,
-    /// The overlay page has loaded and can take what to draw
-    loaded: bool,
+    /// The window whose page has loaded and can take what to draw (by label:
+    /// a window destroyed a moment ago may still report its own load)
+    loaded: Option<String>,
     shown: bool,
     /// The last thing sent to the page (nothing is sent twice)
     sent: String,
     /// The once-a-second look at what is in front runs
     ticking: bool,
+    /// The window is being made: making a web view runs the message loop,
+    /// and a refresh queued meanwhile would make a second window (hidden,
+    /// never set up, never destroyed)
+    making: bool,
+    /// Windows that failed to be made in a row (tried again a little later)
+    failures: u32,
+    /// Windows made so far: each gets its own label (`overlay-3`)
+    made: u32,
 }
 
 pub struct Overlay {
@@ -278,7 +287,10 @@ impl Overlay {
             if let Some(w) = inner.window.take() {
                 let _ = w.destroy();
             }
-            inner.loaded = false;
+            if !inner.making {
+                self.drop_strays(None);
+            }
+            inner.loaded = None;
             inner.shown = false;
             inner.sent.clear();
             inner.ticking = false;
@@ -286,18 +298,45 @@ impl Overlay {
         };
 
         if inner.window.is_none() {
+            // one window at a time: the refresh after making it draws
+            if inner.making {
+                return;
+            }
+            inner.making = true;
+            // each window its own label: the one just destroyed may still
+            // hold the last one for a moment
+            inner.made += 1;
+            let label = format!("{LABEL}-{}", inner.made);
             // made without the lock held: the web view's first events may
             // come while it is being made
             drop(inner);
-            let made = self.make_window();
-            inner = self.inner.lock().unwrap();
+            let made = self.make_window(&label);
+            let mut inner = self.inner.lock().unwrap();
+            inner.making = false;
             match made {
-                Ok(w) => inner.window = Some(w),
+                Ok(w) => {
+                    inner.window = Some(w);
+                    inner.failures = 0;
+                    drop(inner);
+                    // any other overlay window (an older build made two) goes
+                    self.drop_strays(Some(&label));
+                    // what to show may have changed while it was made
+                    self.refresh_soon();
+                }
                 Err(e) => {
                     log::warn!("overlay: {e}");
-                    return;
+                    inner.failures += 1;
+                    // try again shortly, a few times
+                    if inner.failures <= 5 {
+                        let me = self.clone();
+                        tauri::async_runtime::spawn(async move {
+                            tokio::time::sleep(Duration::from_millis(400)).await;
+                            me.refresh_soon();
+                        });
+                    }
                 }
             }
+            return;
         }
         if !inner.ticking {
             inner.ticking = true;
@@ -325,7 +364,8 @@ impl Overlay {
             }
             return;
         }
-        if inner.loaded {
+        let loaded = inner.loaded.as_deref() == Some(w.label());
+        if loaded {
             let draw = json!({
                 "people": people,
                 "corner": settings.corner,
@@ -340,18 +380,18 @@ impl Overlay {
             }
         }
         native::place(&w, front.area, settings.corner);
-        if !inner.shown && inner.loaded {
+        if !inner.shown && loaded {
             native::show(&w, true);
             inner.shown = true;
         }
     }
 
     #[cfg(windows)]
-    fn make_window(self: &Arc<Self>) -> tauri::Result<WebviewWindow> {
+    fn make_window(self: &Arc<Self>, label: &str) -> tauri::Result<WebviewWindow> {
         let me = self.clone();
         let args =
             crate::window::browser_args(&self.app.state::<crate::Shared>().config.lock().unwrap());
-        let w = WebviewWindowBuilder::new(&self.app, LABEL, WebviewUrl::App("overlay.html".into()))
+        let w = WebviewWindowBuilder::new(&self.app, label, WebviewUrl::App("overlay.html".into()))
             .title(format!("{} overlay", crate::identity::NAME))
             .devtools(crate::webview::INSPECT)
             .inner_size(native::WIDTH, native::HEIGHT)
@@ -364,11 +404,13 @@ impl Overlay {
             .focused(false)
             .visible(false)
             .additional_browser_args(&args)
-            .on_page_load(move |_w, payload| {
+            .on_page_load(move |w, payload| {
                 if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
                     {
+                        // by label: drawing goes only to the window that
+                        // loaded (refresh compares it with the one in use)
                         let mut inner = me.inner.lock().unwrap();
-                        inner.loaded = true;
+                        inner.loaded = Some(w.label().to_string());
                         inner.sent.clear();
                     }
                     me.refresh_soon();
@@ -378,6 +420,17 @@ impl Overlay {
         let _ = w.set_ignore_cursor_events(true);
         native::setup(&w);
         Ok(w)
+    }
+
+    /// Every overlay window but `keep` goes: one left over would keep the
+    /// names it last drew, over every app, until the app quits
+    #[cfg(windows)]
+    fn drop_strays(&self, keep: Option<&str>) {
+        for (label, w) in self.app.webview_windows() {
+            if label.starts_with(LABEL) && Some(label.as_str()) != keep {
+                let _ = w.destroy();
+            }
+        }
     }
 
     /// The app quits
