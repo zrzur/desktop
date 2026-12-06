@@ -370,8 +370,8 @@
     },
     {
       "path": "docs/MIGRATION-TAURI.md",
-      "sha256": "63c9e98985439d15fc51a92a3f57f6918caa9e073ae74ca44cbcacc6d4170fce",
-      "bytes": 14858,
+      "sha256": "b0084239ebc56bc5c3bdac1a9e94c8673aaba9a9afe61166aa287b55dc8b85a8",
+      "bytes": 13869,
       "category": "public-documentation"
     },
     {
@@ -526,14 +526,14 @@
     },
     {
       "path": "src-tauri/pages/overlay.html",
-      "sha256": "b85b86e92b19ba8cfac62bdaf95169d324e79abf9b4293dfa54b9d0b8356c07d",
-      "bytes": 10956,
+      "sha256": "21cbfe863d3ef49a95de59b751ad74686fb61433d94963a6b9039b9d3f667543",
+      "bytes": 8177,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src-tauri/pages/strings.json",
-      "sha256": "41ce46145990267bae2e62a2787f9deeb04a982c81a29ab6f334c800493411cd",
-      "bytes": 21247,
+      "sha256": "a5a508293fccd1c675a547ff4cf0191d59c2c7fb373ac07a94a9a36a44a2750c",
+      "bytes": 20039,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -796,8 +796,8 @@
     },
     {
       "path": "src-tauri/src/config.rs",
-      "sha256": "d03f5c049a7aaf1c070c03192f6bf7479e4c0cf9dda5068042100fa33324c354",
-      "bytes": 9817,
+      "sha256": "085071177feae337e482c50c6c462d064837fd2518a3660e125bb8b0994cefaa",
+      "bytes": 9638,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -838,8 +838,8 @@
     },
     {
       "path": "src-tauri/src/overlay.rs",
-      "sha256": "7459cb7a1033361a3c93b8ffdc3a6ffa0c9f6e3521ccabf1ee073086373407b7",
-      "bytes": 27980,
+      "sha256": "def601a575c35572bfea7da4c231e23ac37778d3b960dbbdd2c6c155f7466510",
+      "bytes": 23088,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -874,8 +874,8 @@
     },
     {
       "path": "src-tauri/src/tray.rs",
-      "sha256": "56e1adf02ee1112c6e64ddf4547196d1b9d268bb9901ea97f34c94b76c5e7b4d",
-      "bytes": 9092,
+      "sha256": "40039d01df4f4519f6f0290a976c795c60fb8c62b3f1c4988aed0ab220e03c4b",
+      "bytes": 8812,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -970,14 +970,14 @@
     },
     {
       "path": "src/bridge/notifications.ts",
-      "sha256": "efb4c6c4b2aa31c4255decaf28ef6bb199c632ada3462b46f83158370160bccd",
-      "bytes": 4858,
+      "sha256": "a65b3ca1f8bee181a807bc3705b061d6a8ed3e746a021bbdd5525d0d5a8831a7",
+      "bytes": 4405,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/bridge/overlay.ts",
-      "sha256": "a472bc7448dca469cae9c5eb6ad57e2ff25c0efacc27b05a479d9b9db2c834d2",
-      "bytes": 2103,
+      "sha256": "ff17f7f1b3cb3e81248cc637df93bd1eefb4f402ec8b46fabd13946b3de54176",
+      "bytes": 2037,
       "category": "product-source-or-build-manifest"
     },
     {
