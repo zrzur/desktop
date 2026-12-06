@@ -685,7 +685,9 @@ mod tests {
     #[test]
     fn settings_from_the_file_are_bounded() {
         let mut c = crate::config::Config::default();
-        assert!(Settings::of(&c).on);
+        // off until the person turns it on, then only who speaks
+        assert!(!Settings::of(&c).on);
+        assert!(Settings::of(&c).speaking_only);
         c.overlay_corner = 9.0;
         assert_eq!(Settings::of(&c).corner, 3);
         c.overlay_corner = -2.0;

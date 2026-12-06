@@ -10,7 +10,7 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 ### Added
 
-- Game overlay (Windows): who is in your call and who is speaking, in a corner over a game; clicks go through it. Tray › Game overlay, or Settings › Desktop: on or off, also over other apps, only who is speaking, the corner, and a preview.
+- Game overlay (Windows): who is in your call and who is speaking, in a corner over a game; clicks go through it. Tray › Game overlay, or Settings › Desktop: on or off, also over other apps, only who is speaking, the corner, and a preview. It is off until you turn it on, then shows only who is speaking, each as a name with no box behind it.
 
 ### Fixed
 

@@ -62,9 +62,12 @@ impl Default for Config {
             discord_rpc: true,
             language: String::new(),
             window_state: WindowState::default(),
-            overlay: true,
+            // off until the person turns it on (owner, 2026-12-06: an
+            // overlay nobody asked for over a game is a problem), and then
+            // only who is speaking, the moment they speak
+            overlay: false,
             overlay_always: false,
-            overlay_speaking_only: false,
+            overlay_speaking_only: true,
             overlay_corner: 0.0,
             other: Map::new(),
         }
