@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, State, UserAttentionType, WebviewWindow};
+use tauri::{AppHandle, Manager, State, UserAttentionType, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::{keys, tray, window, Shared};
@@ -37,12 +37,21 @@ pub fn window_zoom(window: WebviewWindow, step: i32) {
 /// A setting changed in the page (Desktop settings)
 #[tauri::command]
 pub fn config_set(config: serde_json::Value, shared: State<Shared>, app: AppHandle) {
+    // the Desktop settings page may change the overlay as the tray does
+    let overlay_changed = config
+        .as_object()
+        .is_some_and(|m| m.keys().any(|k| k.starts_with("overlay")));
     let language_changed = {
         let mut c = shared.config.lock().unwrap();
         let changed = c.apply(&config);
         c.save();
         changed
     };
+    if overlay_changed {
+        app.state::<std::sync::Arc<crate::overlay::Overlay>>()
+            .settings_changed();
+        tray::refresh(&app);
+    }
     // the app said its language: the tray and the macOS menu bar speak it too
     if language_changed {
         tray::refresh(&app);

@@ -174,6 +174,15 @@ impl Config {
         let mut language_changed = false;
         for (key, value) in map {
             let switch = match key.as_str() {
+                "overlay" => &mut self.overlay,
+                "overlayAlways" => &mut self.overlay_always,
+                "overlaySpeakingOnly" => &mut self.overlay_speaking_only,
+                "overlayCorner" => {
+                    if let Some(n) = value.as_f64().filter(|n| n.is_finite()) {
+                        self.overlay_corner = n.round().clamp(0.0, 3.0);
+                    }
+                    continue;
+                }
                 "firstLaunch" => &mut self.first_launch,
                 "customFrame" => &mut self.custom_frame,
                 "minimiseToTray" => &mut self.minimise_to_tray,
@@ -204,6 +213,19 @@ impl Config {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_page_sets_the_overlay_and_its_corner_stays_in_range() {
+        let mut c = Config::default();
+        c.apply(&json!({"overlay": false, "overlayAlways": true,
+            "overlaySpeakingOnly": true, "overlayCorner": 2}));
+        assert!(!c.overlay && c.overlay_always && c.overlay_speaking_only);
+        assert_eq!(c.overlay_corner, 2.0);
+        c.apply(&json!({"overlayCorner": 17.4}));
+        assert_eq!(c.overlay_corner, 3.0);
+        c.apply(&json!({"overlayCorner": "x"}));
+        assert_eq!(c.overlay_corner, 3.0);
+    }
 
     #[test]
     fn the_electron_apps_file_is_read_and_its_other_keys_kept() {

@@ -66,4 +66,6 @@ export const overlay = Object.freeze({
   },
   /** `{ available, on, always, speakingOnly, corner }` */
   state: (): Promise<unknown> => invoke("overlay", { op: "state" }),
+  /** sample people in the chosen corner for ten seconds */
+  preview: (): Promise<unknown> => invoke("overlay", { op: "preview" }),
 });

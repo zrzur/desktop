@@ -13,6 +13,12 @@ export interface DesktopConfig {
   spellchecker: boolean;
   hardwareAcceleration: boolean;
   discordRpc: boolean;
+  /** The game overlay (Windows): on, over every app too, only speakers */
+  overlay: boolean;
+  overlayAlways: boolean;
+  overlaySpeakingOnly: boolean;
+  /** 0 top left, 1 top right, 2 bottom left, 3 bottom right */
+  overlayCorner: number;
   language: string;
   windowState: {
     x: number;

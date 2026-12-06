@@ -583,7 +583,8 @@ mod native {
     }
 }
 
-/// The page's overlay calls: `update` (the call, or null), `state`
+/// The page's overlay calls: `update` (the call, or null), `state`,
+/// `preview` (a short look in the chosen corner, as from the tray)
 #[tauri::command]
 pub async fn overlay(app: AppHandle, op: String, args: Option<Value>) -> Result<Value, String> {
     let o = app.state::<Arc<Overlay>>().inner().clone();
@@ -597,6 +598,10 @@ pub async fn overlay(app: AppHandle, op: String, args: Option<Value>) -> Result<
             Ok(Value::Null)
         }
         "state" => Ok(o.state()),
+        "preview" => {
+            o.preview();
+            Ok(Value::Null)
+        }
         _ => Err(format!("unknown overlay call: {op}")),
     }
 }
