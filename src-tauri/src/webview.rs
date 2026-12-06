@@ -423,6 +423,45 @@ pub fn recover_on_failure(w: &WebviewWindow) {
 #[cfg(not(windows))]
 pub fn recover_on_failure(_w: &WebviewWindow) {}
 
+/// Windows: a page element on the whole screen (a shared screen's full
+/// screen button, a video) takes the window with it, and gives it back.
+/// WebView2 leaves this to the app, and wry does not do it: the page was
+/// laid out at the monitor's size inside a window that kept its own, so
+/// the picture stayed small in a corner, the rest went black and unpainted,
+/// names showed twice and the call looked frozen (owner, 2026-12-06).
+#[cfg(windows)]
+pub fn follow_page_fullscreen(w: &WebviewWindow) {
+    use webview2_com::ContainsFullScreenElementChangedEventHandler;
+    let window = w.clone();
+    let _ = w.with_webview(move |wv| unsafe {
+        let Ok(core) = wv.controller().CoreWebView2() else {
+            return;
+        };
+        let handler =
+            ContainsFullScreenElementChangedEventHandler::create(Box::new(move |sender, _| {
+                let Some(sender) = sender else { return Ok(()) };
+                let mut full = windows_core::BOOL(0);
+                sender.ContainsFullScreenElement(&mut full)?;
+                let full = full.as_bool();
+                // asked from inside WebView2's own callback: posted to the
+                // event loop instead of resizing the window under it
+                let window = window.clone();
+                std::thread::spawn(move || {
+                    if let Err(e) = window.set_fullscreen(full) {
+                        log::warn!("page full screen ({full}): {e}");
+                    }
+                });
+                Ok(())
+            }));
+        let mut token = 0i64;
+        let _ = core.add_ContainsFullScreenElementChanged(&handler, &mut token);
+    });
+}
+
+/// macOS and Linux: not checked yet (to test there)
+#[cfg(not(windows))]
+pub fn follow_page_fullscreen(_w: &WebviewWindow) {}
+
 #[cfg(test)]
 mod inspect_tests {
     use super::without_inspect_switches;

@@ -14,6 +14,7 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 ### Fixed
 
+- Full screen on a shared screen or a video (Windows) fills the whole screen. The window kept its size, so the picture sat small in a corner, the rest was black and the call looked frozen.
 - Screen sharing (Windows) can run at up to 120 FPS for servers at level 3; it was held at 60.
 - Right-clicking a picture opens no browser menu, and the menu for text, links and fields has no browser submenus.
 - A failed update is logged on one line. ([#44](https://github.com/zrzur/desktop/pull/44))

@@ -431,6 +431,7 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
     webview::answer_permissions(&window, origin);
     webview::enable_calls(&window);
     webview::recover_on_failure(&window);
+    webview::follow_page_fullscreen(&window);
     Ok(window)
 }
 
