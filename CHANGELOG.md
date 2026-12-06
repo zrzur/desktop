@@ -21,6 +21,8 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 ### Security
 
+- The update-signing and macOS signing keys are only available to builds from the main branch and release tags.
+
 - Build tools (Electron Forge, its makers and ESLint) use patched dependency releases. ([#44](https://github.com/zrzur/desktop/pull/44))
 
 ## [26.3.3] - 2026-11-29
