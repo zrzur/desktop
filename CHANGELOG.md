@@ -4,7 +4,7 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
-## [26.4.0] - 2026-12-06
+## [26.4.0] - 2026-12-09
 
 ### Changed
 
