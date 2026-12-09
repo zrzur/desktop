@@ -81,8 +81,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # build.rs embeds the page bridge: it must exist first
+      # build.rs embeds the page bridge and checks the bundled resources:
+      # both the bridge and the licence notices must exist first
       - run: pnpm bridge
+      - run: pnpm notices
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked

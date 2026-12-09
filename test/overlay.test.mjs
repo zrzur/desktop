@@ -1,6 +1,5 @@
 // The overlay bridge (src/bridge/overlay.ts): what the page says reaches the
 // app once, "no call" included.
-
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
