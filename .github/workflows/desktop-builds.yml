@@ -157,7 +157,9 @@ jobs:
           test -n "$dmg"
           hdiutil verify "$dmg"
           mnt=$(mktemp -d)
-          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mnt"
+          # the image shows the licence to agree to first; answer it, or attach is cancelled
+          # (fed from a process substitution: a `yes |` pipe would fail under pipefail)
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mnt" > /dev/null < <(yes)
           trap 'hdiutil detach "$mnt" -quiet || true' EXIT
           test -d "$mnt/$APP.app"
           codesign --verify --deep --strict --verbose=2 "$mnt/$APP.app"
