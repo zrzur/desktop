@@ -22,8 +22,8 @@
     },
     {
       "path": ".github/workflows/desktop-builds.yml",
-      "sha256": "b53abd1228d0c39626a2710917a7236f9704deeacd271b6bfc1e7a44f73d4c3e",
-      "bytes": 9705,
+      "sha256": "fd653e110317a0b9d265a4a9c0d604dcfc039f33e5667266ec215bba22b3385c",
+      "bytes": 9907,
       "category": "reviewed-build-and-ci"
     },
     {
