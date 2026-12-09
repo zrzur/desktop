@@ -16,8 +16,8 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "8abe2b94c51ab1c19f4b67549d6fa7a3050357dfe578a5e78da4d00f9554d337",
-      "bytes": 3288,
+      "sha256": "37b28acf283fd5e2d748cbc989af4f532ad3c7520a2b0d318ccaf756c5ffd54c",
+      "bytes": 3392,
       "category": "reviewed-build-and-ci"
     },
     {
@@ -1012,8 +1012,8 @@
     },
     {
       "path": "test/overlay.test.mjs",
-      "sha256": "9fe81186490f2cae6cb2203e80ee837662f49ea062aeffe07eb046fefcbedd92",
-      "bytes": 1555,
+      "sha256": "73aaa36c955afb167457e31cc4beacd2f12b4085784b66a178a6568d0adc8355",
+      "bytes": 1554,
       "category": "synthetic-test-source-or-fixture"
     },
     {
