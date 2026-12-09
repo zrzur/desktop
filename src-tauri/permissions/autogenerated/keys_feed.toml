@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-keys-feed"
+description = "Enables the keys_feed command without any pre-configured scope."
+commands.allow = ["keys_feed"]
+
+[[permission]]
+identifier = "deny-keys-feed"
+description = "Denies the keys_feed command without any pre-configured scope."
+commands.deny = ["keys_feed"]

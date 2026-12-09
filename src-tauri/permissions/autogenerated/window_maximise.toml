@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-window-maximise"
+description = "Enables the window_maximise command without any pre-configured scope."
+commands.allow = ["window_maximise"]
+
+[[permission]]
+identifier = "deny-window-maximise"
+description = "Denies the window_maximise command without any pre-configured scope."
+commands.deny = ["window_maximise"]

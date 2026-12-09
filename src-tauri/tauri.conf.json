@@ -1,0 +1,93 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Zrzur",
+  "mainBinaryName": "zrzur-desktop",
+  "version": "../package.json",
+  "identifier": "cc.zrzur.ZrzurDesktop",
+  "build": {
+    "frontendDist": "./pages",
+    "beforeBuildCommand": "pnpm run bridge && pnpm run notices",
+    "beforeDevCommand": "pnpm run bridge"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "macOSPrivateApi": true,
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: https:",
+        "font-src": "'self'",
+        "connect-src": "'self' ipc: http://ipc.localhost https: http://127.0.0.1:* http://localhost:*",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "frame-ancestors": "'none'"
+      },
+      "freezePrototype": false
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["zrzur"]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi", "app", "dmg", "deb", "rpm", "appimage"],
+    "icon": [
+      "../assets/desktop/icon.png",
+      "../assets/desktop/icon.ico",
+      "../assets/desktop/icon.icns"
+    ],
+    "category": "SocialNetworking",
+    "publisher": "Zrzur",
+    "homepage": "https://zrzur.com",
+    "shortDescription": "Chat and voice for friends and communities",
+    "longDescription": "Zrzur is an open-source group chat for friends and communities: servers with text and voice channels, roles, screen sharing and bots, in Arabic, English and German and more.",
+    "copyright": "Zrzur contributors, AGPL-3.0-only. Based on Stoat (formerly Revolt).",
+    "license": "AGPL-3.0-only",
+    "licenseFile": "../LICENSE",
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../NOTICE": "NOTICE",
+      "gen/THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "languages": ["English", "Arabic", "German"],
+        "installerHooks": "./windows/hooks.nsh"
+      },
+      "wix": {
+        "language": ["en-US", "de-DE"]
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "12.3",
+      "entitlements": "./Entitlements.plist",
+      "infoPlist": "./Info.plist",
+      "hardenedRuntime": true,
+      "signingIdentity": "-"
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libayatana-appindicator3-1"
+        ]
+      },
+      "rpm": {
+        "depends": ["webkit2gtk4.1", "libayatana-appindicator-gtk3"]
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    }
+  }
+}

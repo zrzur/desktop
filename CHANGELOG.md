@@ -4,13 +4,28 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [26.4.0] - 2026-12-09
+
+### Changed
+
+- The app runs on Tauri 2 with a Rust core instead of Electron, built and tested first as **Zrzur Preview**, which installs beside the current app without touching it. Same web app and features: tray, badge, notifications, links, screen sharing with Zrzur's own picker, computer sound, game keys and activity sharing.
+
+### Added
+
+- Game overlay (Windows): who is in your call and who is speaking, in a corner over a game; clicks go through it. Tray › Game overlay, or Settings › Desktop: on or off, also over other apps, only who is speaking, the corner, and a preview. It is off until you turn it on, then shows only who is speaking, each as a name with no box behind it. The overlay no longer keeps people after you leave or after the page reloads, and never makes a second hidden window.
+
 ### Fixed
 
+- Full screen on a shared screen or a video (Windows) fills the whole screen. The window kept its size, so the picture sat small in a corner, the rest was black and the call looked frozen.
+- Screen sharing (Windows) can run at up to 120 FPS for servers at level 3; it was held at 60.
+- Right-clicking a picture opens no browser menu, and the menu for text, links and fields has no browser submenus.
 - A failed update is logged on one line. ([#44](https://github.com/zrzur/desktop/pull/44))
 
 ### Security
 
+- The update-signing and macOS signing keys are only available to builds from the main branch and release tags.
 - Build tools (Electron Forge, its makers and ESLint) use patched dependency releases. ([#44](https://github.com/zrzur/desktop/pull/44))
+- A download can no longer replace an existing file in your Downloads folder when many files share its name.
 
 ## [26.3.3] - 2026-11-29
 
@@ -208,7 +223,8 @@ The entries below come from the upstream Stoat for Desktop project (formerly Rev
 * rpc should define largeImageText ([#21](https://github.com/stoatchat/for-desktop/issues/21)) ([cb373b6](https://github.com/stoatchat/for-desktop/commit/cb373b6dc62630147151039c3711aef74c8c2d88))
 * use the correct argument for auto start ([#22](https://github.com/stoatchat/for-desktop/issues/22)) ([532af4a](https://github.com/stoatchat/for-desktop/commit/532af4a680069f72734148b0ccdacec6c435e640)), closes [#20](https://github.com/stoatchat/for-desktop/issues/20)
 
-[Unreleased]: https://github.com/zrzur/desktop/compare/v26.3.3...HEAD
+[Unreleased]: https://github.com/zrzur/desktop/compare/v26.4.0...HEAD
+[26.4.0]: https://github.com/zrzur/desktop/releases/tag/v26.4.0
 [26.3.3]: https://github.com/zrzur/desktop/releases/tag/v26.3.3
 [26.3.2]: https://github.com/zrzur/desktop/releases/tag/v26.3.2
 [26.3.0]: https://github.com/zrzur/desktop/releases/tag/v26.3.0

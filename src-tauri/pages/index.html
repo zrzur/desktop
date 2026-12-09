@@ -1,0 +1,231 @@
+<!doctype html>
+<!--
+  Zrzur Lite's own first page: the logo while the app's address is asked,
+  then the app. When the address does not answer (no network, the site is
+  down) this page stays, in the person's language, keeps trying by itself
+  and opens the app the moment it answers. Never a browser error page.
+  The same look and words as the Electron app's start-up and unreachable
+  pages (desktop: src/native/unreachable.ts, startup/startupStrings.ts).
+-->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https: ipc: http://ipc.localhost">
+<title>Zrzur</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"Plex Latin";font-weight:100 700;font-display:block;src:url("assets/ibm-plex-sans-latin-wght-normal.woff2") format("woff2")}
+@font-face{font-family:"Plex Cyrillic";font-weight:100 700;font-display:block;src:url("assets/ibm-plex-sans-cyrillic-wght-normal.woff2") format("woff2");unicode-range:U+0400-04FF}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;font-display:block;src:url("assets/ibm-plex-sans-arabic-arabic-400-normal.woff2") format("woff2")}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:500;font-display:block;src:url("assets/ibm-plex-sans-arabic-arabic-500-normal.woff2") format("woff2")}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#0D0E16;overflow:hidden}
+body{color:#F0F1F8;font-family:"Plex Latin","Plex Cyrillic","Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px 64px;text-align:center;user-select:none;cursor:default;-webkit-font-smoothing:antialiased}
+html[dir=rtl] body{font-family:"IBM Plex Sans Arabic","Plex Latin",system-ui,sans-serif}
+.mark{width:112px;height:112px}
+.mark img{display:block;width:100%;height:100%}
+h1{font-size:18px;line-height:26px;font-weight:500;margin-top:8px;text-wrap:balance;min-height:26px}
+html[dir=rtl] h1{line-height:28px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:999px;background:#F3B96B;margin-inline-end:8px;vertical-align:2px}
+p{font-size:13px;line-height:20px;color:#A1A5B8;margin-top:4px;max-width:360px;text-wrap:balance;min-height:20px}
+html[dir=rtl] p{line-height:22px}
+.btn{margin-top:20px;height:36px;padding:0 20px;border-radius:10px;border:1px solid transparent;background:#E0195F;color:#fff;font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:background .12s}
+.btn:hover{background:#C8155A}.btn:active{background:#B0124F}
+.btn[disabled]{background:#242638;color:#8C90A6;cursor:default}
+:focus-visible{outline:2px solid #E0195F;outline-offset:2px}
+[hidden]{display:none!important}
+.meter{width:240px;height:4px;border-radius:999px;background:#242638;margin-top:16px;overflow:hidden}
+.meter div{height:100%;width:0;background:#E0195F;border-radius:inherit;transition:width .2s}
+html[dir=rtl] .meter div{margin-inline-start:auto}
+/* the window's own bar when the page draws the frame, as in the app (Titlebar.tsx) */
+.bar{position:fixed;top:0;left:0;right:0;height:32px;display:flex;align-items:center;direction:ltr}
+.bar .mark{width:24px;height:24px;margin:0 12px}
+.bar .grow{flex:1;align-self:stretch}
+.bar button{all:unset;display:grid;place-items:center;width:44px;height:32px;color:#A1A5B8;cursor:default;transition:background-color .1s}
+.bar button:hover{background:rgb(255 255 255 / .06);color:#F0F1F8}
+.bar button.close:hover{background:#E81123;color:#fff}
+.bar svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.fade{animation:in .24s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fade{animation:none}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar" hidden>
+  <img class="mark" src="assets/logo.svg" alt="" draggable="false" id="barMark">
+  <div class="grow"></div>
+  <button type="button" id="min" aria-label="Minimise"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+  <button type="button" id="max" aria-label="Maximise"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/></svg></button>
+  <button type="button" id="close" class="close" aria-label="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</div>
+<div class="mark" aria-hidden="true"><img id="logo" src="assets/logo-glide.svg" alt=""></div>
+<h1 role="status" aria-live="polite"><span class="dot" id="dot" hidden></span><span id="title"></span></h1>
+<p id="sub"></p>
+<div class="meter" id="meter" hidden><div id="fill"></div></div>
+<button class="btn" type="button" id="retry" hidden></button>
+<script>
+(async () => {
+  const params = new URLSearchParams(location.search);
+  const app = new URL(params.get("app") || "https://app.zrzur.com/");
+  // where to go in the app (a link it was opened with, or the page whose
+  // reload failed and came back here)
+  const to = (() => {
+    try {
+      const u = new URL(params.get("to") || app.href);
+      return u.origin === app.origin ? u.href : app.href;
+    } catch { return app.href; }
+  })();
+
+  let strings = {};
+  try { strings = await (await fetch("strings.json")).json(); } catch {}
+  const wanted = [params.get("lang"), ...(navigator.languages || [navigator.language])]
+    .filter(Boolean)
+    .map((l) => l.toLowerCase().split(/[-_]/)[0])
+    // Chinese is kept as Simplified whatever the region
+    .map((l) => (l === "zh" ? "zh-Hans" : l));
+  const lang = wanted.find((l) => strings[l]) || "en";
+  const t = (key) => (strings[lang] && strings[lang][key]) || (strings.en && strings.en[key]) || "";
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.title = t("name") || "Zrzur";
+
+  const $ = (id) => document.getElementById(id);
+
+  // no system frame: this page moves, minimises, maximises and closes the
+  // window itself (macOS keeps its own buttons, only the moving is ours)
+  const frame = params.get("frame");
+  const win = (cmd) => window.__TAURI_INTERNALS__?.invoke(cmd).catch(() => {});
+  if (frame === "own" || frame === "mac") {
+    const bar = $("bar");
+    bar.hidden = false;
+    if (frame === "mac") {
+      for (const id of ["barMark", "min", "max", "close"]) $(id).hidden = true;
+    }
+    $("min").ariaLabel = t("windowMinimise");
+    $("max").ariaLabel = t("windowMaximise");
+    $("close").ariaLabel = t("windowClose");
+    $("min").addEventListener("click", () => win("window_minimise"));
+    $("max").addEventListener("click", () => win("window_maximise"));
+    $("close").addEventListener("click", () => win("window_close"));
+    bar.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || e.target.closest("button")) return;
+      e.preventDefault();
+      if (e.detail === 2) win("window_maximise");
+      else if (e.detail === 1) win("window_drag");
+    });
+  }
+  const retry = $("retry");
+  retry.textContent = t("retryNow");
+
+  let attempt = 0;
+  let timer;
+  // the app's address failed to load (a reload that came back here)
+  let failedOnce = params.get("failed") === "1";
+  const delays = [2000, 4000, 8000, 15000, 30000];
+
+  function opening() {
+    $("dot").hidden = true;
+    $("title").textContent = t("opening");
+    $("sub").textContent = "";
+    retry.hidden = true;
+  }
+
+  function unreachable() {
+    const online = navigator.onLine !== false;
+    $("logo").src = "assets/logo.svg";
+    $("dot").hidden = false;
+    $("title").textContent = t(online ? "unreachable" : "noNetwork");
+    $("sub").textContent = t(online ? "unreachableSub" : "noNetworkSub");
+    if (retry.hidden) {
+      retry.hidden = false;
+      document.querySelector("h1").classList.add("fade");
+    }
+  }
+
+  /** Asks the address quietly; the page only changes when it answers */
+  async function check() {
+    clearTimeout(timer);
+    try {
+      const ctl = new AbortController();
+      const stop = setTimeout(() => ctl.abort(), 8000);
+      await fetch(app.origin + "/", { mode: "no-cors", cache: "no-store", signal: ctl.signal });
+      clearTimeout(stop);
+      location.replace(to);
+    } catch {
+      failedOnce = true;
+      unreachable();
+      timer = setTimeout(check, delays[Math.min(attempt++, delays.length - 1)]);
+    }
+  }
+
+  retry.addEventListener("click", () => {
+    retry.disabled = true;
+    setTimeout(() => { retry.disabled = false; }, 2000);
+    attempt = 0;
+    check();
+  });
+  addEventListener("online", () => { attempt = 0; check(); });
+  addEventListener("offline", () => { if (failedOnce) unreachable(); });
+
+  // "26.3.3-beta.2" → "26.3.3 Beta 2", as the Electron app showed it
+  const displayVersion = (v) => {
+    const m = /^v?(\d+\.\d+\.\d+)(?:-([A-Za-z]+)\.?(\d+)?)?$/.exec(v || "");
+    if (!m) return v || "";
+    if (!m[2]) return m[1];
+    return `${m[1]} ${m[2][0].toUpperCase()}${m[2].slice(1).toLowerCase()}${m[3] ? " " + m[3] : ""}`;
+  };
+  const megabytes = (n) =>
+    new Intl.NumberFormat(lang === "ar" ? "en" : lang, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })
+      .format(n / 1e6);
+  const call = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args);
+
+  /** Start only: a newer version is downloaded and installed first. True:
+   * the app restarts into it; false: the app opens as it is */
+  async function update() {
+    if (!window.__TAURI_INTERNALS__) return false;
+    const slow = setTimeout(() => { $("title").textContent = t("checking"); }, 1200);
+    let found = null;
+    try { found = await call("update_check"); } catch {}
+    clearTimeout(slow);
+    if (!found) return false;
+    $("title").textContent = t("downloading");
+    $("sub").textContent = t("version").replace("{v}", displayVersion(found.version));
+    $("meter").hidden = false;
+    let shown = 0;
+    const id = window.__TAURI_INTERNALS__.transformCallback((e) => {
+      const p = e && e.message;
+      if (!p) return;
+      if (p.kind === "installing") {
+        $("meter").hidden = true;
+        $("title").textContent = t("installing");
+        $("sub").textContent = t("installingSub");
+      } else if (p.kind === "downloading" && p.received >= shown) {
+        shown = p.received;
+        if (p.total) {
+          $("fill").style.width = Math.min(100, (100 * p.received) / p.total).toFixed(1) + "%";
+          $("sub").textContent = t("bytes").replace("{a}", megabytes(p.received)).replace("{b}", megabytes(p.total));
+        }
+      }
+    });
+    try {
+      await call("update_install", { progress: `__CHANNEL__:${id}` });
+      return true;
+    } catch {
+      $("meter").hidden = true;
+      $("title").textContent = t("failed");
+      $("sub").textContent = t("failedSub");
+      await new Promise((ok) => setTimeout(ok, 2500));
+      return false;
+    }
+  }
+
+  // a quick start shows only the logo; "Opening Zrzur…" only if it takes a moment
+  if (failedOnce) unreachable();
+  else if (await update()) return;
+  else setTimeout(() => { if (!failedOnce) opening(); }, 1200);
+  check();
+})();
+</script>
+</body>
+</html>

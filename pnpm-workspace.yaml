@@ -1,47 +1,6 @@
+# Node is build tooling only here (the page bridge, lint, tests, the Tauri
+# CLI); nothing from node_modules ships in the app.
 allowBuilds:
-  bufferutil: true
-  electron: true
-  electron-winstaller: true
   esbuild: true
-  fs-xattr: true
-  macos-alias: true
-  node-pipewire: true
-  register-scheme@https://codeload.github.com/devsnek/node-register-scheme/tar.gz/e7cc9a63a1f512565da44cb57316d9fb10750e17: true
-  uiohook-napi: false
-  utf-8-validate: true
 
 nodeLinker: hoisted
-
-blockExoticSubdeps: false # required to make discord-rpc work
-
-# Override for node 26 bug
-overrides:
-  yauzl: ^3.3.1
-  minimatch@3: 3.1.5
-  minimatch@9: ^11.0.1
-  undici: 7.30.2
-  fast-uri: 3.1.9
-  # Security (pnpm audit, 2026-11-11): lift vulnerable transitive versions
-  # to the first patched release in the same major
-  "ws@<7.5.11": ">=7.5.11"
-  "ajv@>=7.0.0 <8.18.0": ">=8.18.0 <9"
-  # Security (pnpm audit, 2026-12-01): build-tool chains (electron-forge,
-  # its makers, eslint) still held vulnerable versions
-  "tar@^6": "^7.5.21"
-  "@xmldom/xmldom@^0.8": "^0.8.15"
-  "brace-expansion@^1": "^1.1.21"
-  "brace-expansion@^2": "^2.1.7"
-  "js-yaml@^4": "^4.3.2"
-  "rollup@^4": "^4.59.0"
-  "ajv@^6": "^6.14.0"
-  "flatted@^3": "^3.4.2"
-  "picomatch@^2": "^2.3.2"
-  "lodash@^4": "^4.17.24"
-  "postcss@^8": "^8.5.23"
-  "nanoid@^3": "^3.3.18"
-  "source-map-js@^1": "^1.2.2"
-  "ip-address@^10": "^10.7.4"
-  "@tootallnate/once@^2": "^2.0.1"
-  "tmp@<0.2.6": "^0.2.6"
-  "cross-spawn@^6": "^6.0.7"
-  "cross-spawn@^7": "^7.1.0"

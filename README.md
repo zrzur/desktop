@@ -5,7 +5,7 @@
 
 <h1 align="center">Zrzur Desktop</h1>
 
-<p align="center">The Zrzur app for Windows, macOS and Linux, built with Electron.</p>
+<p align="center">The Zrzur app for Windows, macOS and Linux, built with Tauri 2.</p>
 
 <p align="center">
   <a href="https://github.com/zrzur/desktop/releases/latest"><img src="https://img.shields.io/github/v/release/zrzur/desktop?label=release" alt="Latest release"></a>
@@ -24,7 +24,7 @@
 
 ## What is this
 
-This repository is the desktop app of [Zrzur](https://zrzur.com), an open-source chat platform for friends and communities. It shows [Zrzur Web](https://github.com/zrzur/web) inside an Electron window and adds what a browser cannot. The app talks to the [backend](https://github.com/zrzur/backend) like every other Zrzur app; the phone app lives in [mobile](https://github.com/zrzur/mobile).
+This repository is the desktop app of [Zrzur](https://zrzur.com), an open-source chat platform for friends and communities. It shows [Zrzur Web](https://github.com/zrzur/web) inside its own window, using the system's web view, and adds what a browser cannot. The app talks to the [backend](https://github.com/zrzur/backend) like every other Zrzur app; the phone app lives in [mobile](https://github.com/zrzur/mobile).
 
 ## Features
 
@@ -42,75 +42,57 @@ Installers for every system are at [zrzur.com/download](https://zrzur.com/downlo
 
 - The apps are not code-signed yet: Windows SmartScreen and macOS Gatekeeper ask before the first start.
 - There is no automatic update yet. New versions are downloaded from the same page.
-- The Linux app needs the system NSS libraries (`libnss3`).
+- Voice and video calls do not work on Linux yet, because the Linux system web view (WebKitGTK) has no WebRTC. Text chat does.
 
 ## Getting started
 
-Needs Git and Node.js 24.
+Needs Git, Node.js 22.18 or newer, pnpm 11 (`corepack enable`) and Rust 1.88 or newer. On Linux, install the Tauri system packages first:
+
+```bash
+sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+```
 
 ```bash
 git clone https://github.com/zrzur/desktop.git
 cd desktop
 corepack enable
 pnpm install --frozen-lockfile
-node --test test/*.test.mjs
-pnpm package
+pnpm check
 ```
 
 ### Development
 
-The repository's tasks run with [mise](https://mise.jdx.dev/), which also installs the pinned tools.
-
-```bash
-mise install
-mise install:frozen
-```
-
-| Task | What it does |
+| Command | What it does |
 | --- | --- |
-| `mise dev` | Run the app |
-| `mise build` | Bundle it |
-| `mise make` | Build the installers |
+| `pnpm dev` | Run the app (builds the bridge script, then `tauri dev`) |
+| `pnpm build` | Build the installers for this system (`tauri build`) |
+| `pnpm test` | JavaScript tests |
+| `pnpm test:rust` | Rust tests |
+| `pnpm check` | Type check, lint, tests, `cargo fmt` and `cargo clippy` |
 
 ### With a local web app
 
 1. Start the [backend](https://github.com/zrzur/backend) (API on port 14702 in the default local layout).
 2. Start [web](https://github.com/zrzur/web) against that API.
-3. Start Desktop and point it at the web app:
+3. Start Desktop and point it at the web app (unpackaged builds only):
 
 ```bash
-mise exec -- pnpm start -- --force-server http://localhost:5173
+ZRZUR_DESKTOP_URL=http://localhost:5173 pnpm dev
 ```
 
-A blank window means the address given to `--force-server` cannot be reached.
-
-### Flatpak
-
-```bash
-mise exec -- pnpm install:flatpak
-mise exec -- pnpm run:flatpak
-mise exec -- pnpm run:flatpak --force-server http://localhost:5173
-```
-
-### Nix
-
-```bash
-nix develop
-pnpm package
-pnpm run:nix
-pnpm run:nix --force-server=http://localhost:5173
-```
+A blank window means the address cannot be reached.
 
 ## What is inside
 
-- Electron with Electron Forge (`forge.config.ts`)
+- Tauri 2: a Rust core in [`src-tauri/`](./src-tauri) and a small bridge script in [`src/bridge/`](./src/bridge) that gives the page `window.native`
 - App ID: `cc.zrzur.ZrzurDesktop`
-- Installers: Windows (setup and zip), macOS (dmg and zip, Intel and Apple silicon), Linux (deb, rpm, Flatpak, AppImage and zip)
+- Installers: Windows (NSIS setup and MSI), macOS (dmg, Intel and Apple silicon), Linux (deb, rpm and AppImage)
+- Moving from Electron to Tauri: [docs/MIGRATION-TAURI.md](./docs/MIGRATION-TAURI.md)
 
 ## Releases and changelog
 
 - What changed: [CHANGELOG.md](./CHANGELOG.md). Installers and release notes: [GitHub Releases](https://github.com/zrzur/desktop/releases).
-- Zrzur products share one version in the form **YY.M.N**: the year (`26` is 2026), the release line within that year, and the release in that line. For example `26.3.3`. Pre-releases add `-beta.N`. Tags are `v` plus the version, such as `v26.3.3`.
+- Zrzur products share one version in the form **YY.M.N**: the year (`26` is 2026), the release line within that year, and the release in that line. For example `26.4.0`. Pre-releases add `-beta.N`. Tags are `v` plus the version, such as `v26.4.0`.
 - The current version is in [`package.json`](./package.json) and [`RELEASE.json`](./RELEASE.json). [ZRZUR_RELEASE.md](./ZRZUR_RELEASE.md) lists the components of the release and its known limits.
 - `main` is the released version; `beta` is what comes next. Installers are built in CI by the [Desktop builds](https://github.com/zrzur/desktop/actions/workflows/desktop-builds.yml) workflow.
 
@@ -137,4 +119,4 @@ Zrzur is an independent chat platform based on the open-source Stoat software (f
 - Web app: https://app.zrzur.com
 - Developers: https://developers.zrzur.com
 - Official server: https://zrzur.cc/zrzur
-- Other repositories: [backend](https://github.com/zrzur/backend) · [web](https://github.com/zrzur/web) · [mobile](https://github.com/zrzur/mobile) · [sdk-js](https://github.com/zrzur/sdk-js) · [self-hosted](https://github.com/zrzur/self-hosted) · [website](https://github.com/zrzur/website)
+- Other repositories: [backend](https://github.com/zrzur/backend) · [web](https://github.com/zrzur/web) · [mobile](https://github.com/zrzur/mobile) · [voice](https://github.com/zrzur/voice) · [sdk-js](https://github.com/zrzur/sdk-js) · [self-hosted](https://github.com/zrzur/self-hosted) · [website](https://github.com/zrzur/website)

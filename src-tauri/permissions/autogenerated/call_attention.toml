@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-call-attention"
+description = "Enables the call_attention command without any pre-configured scope."
+commands.allow = ["call_attention"]
+
+[[permission]]
+identifier = "deny-call-attention"
+description = "Denies the call_attention command without any pre-configured scope."
+commands.deny = ["call_attention"]

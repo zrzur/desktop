@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-keys-status"
+description = "Enables the keys_status command without any pre-configured scope."
+commands.allow = ["keys_status"]
+
+[[permission]]
+identifier = "deny-keys-status"
+description = "Denies the keys_status command without any pre-configured scope."
+commands.deny = ["keys_status"]

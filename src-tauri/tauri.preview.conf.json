@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Zrzur",
+  "mainBinaryName": "zrzur",
+  "identifier": "cc.zrzur.ZrzurPreview",
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["zrzur-preview"]
+      }
+    }
+  },
+  "bundle": {
+    "targets": ["nsis", "app", "dmg", "deb", "appimage"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "languages": ["English", "Arabic", "German"],
+        "installerHooks": null
+      }
+    }
+  }
+}
