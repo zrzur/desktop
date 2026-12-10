@@ -419,13 +419,15 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
     }
 
     // the frame: the page's own title bar (Windows, Linux), or macOS' own
-    // buttons over the page, 8 px in, as in the Electron app
+    // buttons over the page where macOS puts them. No custom position: tao
+    // moves them by resizing the title bar container, and on current macOS
+    // that left them on the window's top edge, half outside it (owner,
+    // 2026-12-10). The page keeps 72 px free for them in its 32 px bar.
     #[cfg(target_os = "macos")]
     {
         builder = builder
             .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true)
-            .traffic_light_position(tauri::LogicalPosition::new(8.0, 8.0));
+            .hidden_title(true);
     }
     #[cfg(not(target_os = "macos"))]
     {
