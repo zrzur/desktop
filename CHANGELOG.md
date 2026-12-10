@@ -4,6 +4,12 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [26.4.1] - 2026-12-10
+
+### Fixed
+
+- macOS: the three window buttons sit inside the title bar again. They were on the window's top edge, half outside it.
+
 ## [26.4.0] - 2026-12-09
 
 ### Changed

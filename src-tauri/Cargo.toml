@@ -2,7 +2,7 @@
 name = "zrzur-desktop"
 # the product version (YY.M.N) comes from ../package.json through
 # tauri.conf.json; this one only names the Rust crate
-version = "26.4.0"
+version = "26.4.1"
 description = "Zrzur Desktop: chat and voice for friends and communities"
 authors = ["Zrzur contributors"]
 license = "AGPL-3.0-only"
