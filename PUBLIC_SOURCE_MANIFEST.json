@@ -868,8 +868,8 @@
     },
     {
       "path": "src-tauri/src/toast.rs",
-      "sha256": "68c1a1155f871b4a650fe35be0a88f4f602559bde98e7f87f62be6b080b7f709",
-      "bytes": 8296,
+      "sha256": "9d69fff46ba88c5fc71a3141b08bcca5f08d55c733a567d8e07d071c890ac356",
+      "bytes": 8659,
       "category": "product-source-or-build-manifest"
     },
     {
