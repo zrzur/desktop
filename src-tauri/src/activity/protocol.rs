@@ -11,7 +11,7 @@
 
 use serde_json::{json, Map, Value};
 
-use super::detection::{Button, DataActivity};
+use super::detection::{Button, DataActivity, Party};
 
 pub const OP_HANDSHAKE: u32 = 0;
 pub const OP_FRAME: u32 = 1;
@@ -295,7 +295,53 @@ pub fn to_data_activity(raw: &Value) -> Option<DataActivity> {
         small_image: https_url(assets.get("small_image")),
         small_text: text(assets.get("small_text"), TEXT_MAX),
         buttons,
+        party: party_of(a.get("party")),
+        joinable: join_secret_of(raw).is_some(),
     })
+}
+
+/// Biggest party taken from a game
+const PARTY_MAX: u64 = 100;
+/// Longest join secret taken from a game
+pub const SECRET_MAX: usize = 256;
+
+/// `party.size` as games send it: `[in it, room for]`
+fn party_of(value: Option<&Value>) -> Option<Party> {
+    let size = value?.get("size")?.as_array()?;
+    let (Some(now), Some(max)) = (
+        size.first().and_then(Value::as_u64),
+        size.get(1).and_then(Value::as_u64),
+    ) else {
+        return None;
+    };
+    (now >= 1 && now <= max && max <= PARTY_MAX).then_some(Party {
+        size: now as u32,
+        max: max as u32,
+    })
+}
+
+/// The join secret a game set (`secrets.join`): one line, at most 256
+/// bytes. It stays in this app; only "there is one" goes to the server.
+pub fn join_secret_of(raw: &Value) -> Option<String> {
+    let secret = raw.get("secrets")?.get("join")?.as_str()?;
+    (!secret.is_empty() && secret.len() <= SECRET_MAX && !secret.chars().any(char::is_control))
+        .then(|| secret.to_string())
+}
+
+/// Events a game may subscribe to; only `ACTIVITY_JOIN` is ever sent
+const EVENTS: [&str; 3] = [
+    "ACTIVITY_JOIN",
+    "ACTIVITY_JOIN_REQUEST",
+    "ACTIVITY_SPECTATE",
+];
+
+/// The frame that hands a join secret to a game
+pub fn join_dispatch(secret: &str) -> Frame {
+    Frame {
+        op: OP_FRAME,
+        data: json!({ "cmd": "DISPATCH", "evt": "ACTIVITY_JOIN", "nonce": null,
+            "data": { "secret": secret } }),
+    }
 }
 
 /// Ids only Zrzur's own parts may use
@@ -322,11 +368,17 @@ pub enum Change {
     Ready {
         client_id: String,
     },
-    /// `activity: None`: the app cleared its activity
+    /// `activity: None`: the app cleared its activity. `secret`: the join
+    /// secret it set, kept by this app only.
     Activity {
         client_id: String,
         pid: Option<u32>,
         activity: Option<Box<DataActivity>>,
+        secret: Option<String>,
+    },
+    /// The game listens (or stopped listening) for `ACTIVITY_JOIN`
+    JoinListener {
+        on: bool,
     },
     Close,
 }
@@ -426,7 +478,37 @@ impl Connection {
             OP_HANDSHAKE => closing(1003, "already shook hands"),
             OP_FRAME => {
                 let nonce = data.get("nonce").cloned().unwrap_or(Value::Null);
-                if data.get("cmd").and_then(Value::as_str) != Some("SET_ACTIVITY") {
+                let cmd = data.get("cmd").and_then(Value::as_str);
+                if matches!(cmd, Some("SUBSCRIBE" | "UNSUBSCRIBE")) {
+                    let cmd = cmd.unwrap_or_default();
+                    let evt = data.get("evt").and_then(Value::as_str).unwrap_or_default();
+                    if !EVENTS.contains(&evt) {
+                        return Step {
+                            send: vec![Frame {
+                                op: OP_FRAME,
+                                data: json!({ "cmd": cmd, "evt": "ERROR", "nonce": nonce,
+                                    "data": { "code": 4000, "message": "unknown event" } }),
+                            }],
+                            ..Default::default()
+                        };
+                    }
+                    return Step {
+                        send: vec![Frame {
+                            op: OP_FRAME,
+                            data: json!({ "cmd": cmd, "evt": null, "nonce": nonce,
+                                "data": { "evt": evt } }),
+                        }],
+                        changes: if evt == "ACTIVITY_JOIN" {
+                            vec![Change::JoinListener {
+                                on: cmd == "SUBSCRIBE",
+                            }]
+                        } else {
+                            vec![]
+                        },
+                        close: false,
+                    };
+                }
+                if cmd != Some("SET_ACTIVITY") {
                     let cmd = data
                         .get("cmd")
                         .and_then(Value::as_str)
@@ -458,6 +540,7 @@ impl Connection {
                             client_id,
                             pid,
                             activity: None,
+                            secret: None,
                         }],
                         close: false,
                     };
@@ -481,6 +564,7 @@ impl Connection {
                         client_id,
                         pid,
                         activity: Some(Box::new(activity)),
+                        secret: join_secret_of(&raw),
                     }],
                     close: false,
                 }
@@ -652,6 +736,88 @@ mod tests {
             .unwrap();
         assert_eq!(a.details.as_deref(), Some("Level 3"));
         assert_eq!(a.state, None);
+    }
+
+    #[test]
+    fn a_join_secret_stays_here_and_only_says_joinable() {
+        let mut c = Connection::new(false);
+        hello(&mut c, "moon-cats");
+        let step = c.receive(&Frame {
+            op: OP_FRAME,
+            data: json!({ "cmd": "SET_ACTIVITY", "nonce": "1", "args": { "pid": 7, "activity": {
+                "details": "In a lobby", "party": { "id": "p1", "size": [2, 4] },
+                "secrets": { "join": "lobby:4f2a", "spectate": "watch:1" } } } }),
+        });
+        let Change::Activity {
+            activity, secret, ..
+        } = &step.changes[0]
+        else {
+            panic!("an activity")
+        };
+        let activity = activity.as_ref().unwrap();
+        assert_eq!(secret.as_deref(), Some("lobby:4f2a"));
+        assert!(activity.joinable);
+        assert_eq!(activity.party, Some(Party { size: 2, max: 4 }));
+        let sent = serde_json::to_string(activity.as_ref()).unwrap();
+        assert!(
+            !sent.contains("lobby:4f2a"),
+            "the server never gets the secret"
+        );
+        assert!(sent.contains("\"joinable\":true"));
+
+        // nonsense parties and secrets are dropped
+        for (party, secret) in [
+            (json!({ "size": [5, 4] }), json!("a\nb")),
+            (json!({ "size": [0, 4] }), json!("x".repeat(257))),
+            (json!({ "size": [1, 101] }), json!(42)),
+        ] {
+            let raw = json!({ "party": party, "secrets": { "join": secret } });
+            let a = to_data_activity(&raw).unwrap();
+            assert_eq!(a.party, None);
+            assert!(!a.joinable);
+            assert_eq!(join_secret_of(&raw), None);
+        }
+    }
+
+    #[test]
+    fn games_subscribe_to_joins_and_get_the_secret_as_the_protocol_says() {
+        let mut c = Connection::new(true);
+        hello(&mut c, "moon-cats");
+        let step = c.receive(&Frame {
+            op: OP_FRAME,
+            data: json!({ "cmd": "SUBSCRIBE", "evt": "ACTIVITY_JOIN", "nonce": "s1", "args": {} }),
+        });
+        assert_eq!(step.send[0].data["data"]["evt"], "ACTIVITY_JOIN");
+        assert_eq!(step.send[0].data["nonce"], "s1");
+        assert!(matches!(
+            step.changes[..],
+            [Change::JoinListener { on: true }]
+        ));
+        // asking for requests or spectating is answered, nothing more
+        let step = c.receive(&Frame {
+            op: OP_FRAME,
+            data: json!({ "cmd": "SUBSCRIBE", "evt": "ACTIVITY_SPECTATE", "nonce": "s2" }),
+        });
+        assert!(step.send[0].data["evt"].is_null());
+        assert!(step.changes.is_empty());
+        let step = c.receive(&Frame {
+            op: OP_FRAME,
+            data: json!({ "cmd": "SUBSCRIBE", "evt": "MESSAGE_CREATE", "nonce": "s3" }),
+        });
+        assert_eq!(step.send[0].data["evt"], "ERROR");
+        let step = c.receive(&Frame {
+            op: OP_FRAME,
+            data: json!({ "cmd": "UNSUBSCRIBE", "evt": "ACTIVITY_JOIN", "nonce": "s4" }),
+        });
+        assert!(matches!(
+            step.changes[..],
+            [Change::JoinListener { on: false }]
+        ));
+
+        let frame = join_dispatch("lobby:4f2a");
+        assert_eq!(frame.data["cmd"], "DISPATCH");
+        assert_eq!(frame.data["evt"], "ACTIVITY_JOIN");
+        assert_eq!(frame.data["data"]["secret"], "lobby:4f2a");
     }
 
     #[test]

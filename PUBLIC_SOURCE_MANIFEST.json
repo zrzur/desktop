@@ -130,8 +130,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "f16af5d7be7cc99ea9bff71325503fa30363b234c54981098c55ae1cd87dd32b",
-      "bytes": 25263,
+      "sha256": "be17dca7a5d8e7e89f5cf86d862033c4e41a5b0318a6c9e1004821ae436d76b1",
+      "bytes": 25651,
       "category": "public-documentation"
     },
     {
@@ -154,8 +154,8 @@
     },
     {
       "path": "MODIFICATIONS.md",
-      "sha256": "33d6c9261a8f68bcf109a7cb0c8ab204fd7eaa3d43fd2391b0df2b3eb3ecb35a",
-      "bytes": 987,
+      "sha256": "6dbab25516e5d70fb1071a80752fcfed6f68b842933f1680d2922cb51558b543",
+      "bytes": 1186,
       "category": "public-documentation"
     },
     {
@@ -736,14 +736,14 @@
     },
     {
       "path": "src-tauri/src/activity/detection.rs",
-      "sha256": "db7bf2cdb43e09fc9bc14dbfb9240eb75419551abc948277b79a429569df47b0",
-      "bytes": 31648,
+      "sha256": "52ca801e2f6c125e04aa909b127aaa0d13f4a2b3653ae1ba4888b72ac2e42016",
+      "bytes": 33775,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src-tauri/src/activity/mod.rs",
-      "sha256": "d5714b7111ac1105f5b02c3670140e4bfdb9cc2a4401c617ee7a5eba2a3054bc",
-      "bytes": 61039,
+      "sha256": "a3053d1d13ba606e580de254aa82edefd9819638ef0dc1298e80b9ba10699286",
+      "bytes": 68080,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -754,8 +754,8 @@
     },
     {
       "path": "src-tauri/src/activity/protocol.rs",
-      "sha256": "2f9507d7f8705b56e62e9d427647b10d74cd48d918cded082c8299e242904394",
-      "bytes": 26969,
+      "sha256": "f8a1c65f49adeaec76b43066c18356581852efedd7a4dc73f6927ed70f505f6e",
+      "bytes": 33502,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -928,8 +928,8 @@
     },
     {
       "path": "src/bridge/activity.ts",
-      "sha256": "af801a3e11e22130c81add2004887090f198fc86a387fc6b1609b9d3666cf0b3",
-      "bytes": 3189,
+      "sha256": "64d6421a88ec01a7b41d5b8cab55dbb5c6403772ccf2e99dccd10abfa633cce5",
+      "bytes": 4104,
       "category": "product-source-or-build-manifest"
     },
     {

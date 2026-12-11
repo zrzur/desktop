@@ -35,13 +35,14 @@ use serde_json::{json, Map, Value};
 use tauri::async_runtime::{spawn, spawn_blocking, JoinHandle};
 use tauri::{AppHandle, Manager};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 
 use detection::{
     desktop_activity, detect, is_off, names_needing_path, next_override, other_chat_app_running,
-    user_entry, with_list_picture, DataActivity, Detectable, Detected, Overrides, Platform,
-    Process,
+    steam_app_of, user_entry, with_list_picture, DataActivity, Detectable, Detected, Overrides,
+    Platform, Process,
 };
-use protocol::{encode_frame, now_iso, Change, Connection, FrameReader};
+use protocol::{encode_frame, join_dispatch, now_iso, Change, Connection, FrameReader, SECRET_MAX};
 use websocket::{
     close_frame, code_matches, encode_ws, handshake, new_pairing_code, origin_allowed,
     site_activity, text_frame, Handshake, Message, WsReader,
@@ -216,6 +217,8 @@ struct Source {
     app_name: String,
     pid: Option<u32>,
     activity: DataActivity,
+    /// Id in Zrzur's list when the program is on it (for invites)
+    game_id: Option<String>,
 }
 
 struct Listener {
@@ -226,7 +229,27 @@ struct Listener {
 struct Conn {
     task: Option<JoinHandle<()>>,
     compat: bool,
+    /// Frames to write to the app (RPC connections only)
+    tx: Option<UnboundedSender<Vec<u8>>>,
+    /// The id the app gave in its handshake
+    client_id: Option<String>,
+    /// The app listens for `ACTIVITY_JOIN`
+    join_listener: bool,
+    /// The join secret the app set; never sent anywhere unless the person
+    /// accepts a request or sends an invite (the page asks for it then)
+    secret: Option<String>,
 }
+
+/// A join secret for a game that was just started: handed over when the
+/// game connects and listens, at most `PENDING_JOIN_FOR` later
+struct PendingJoin {
+    app_id: String,
+    secret: String,
+    since: Instant,
+}
+
+/// How long a started game has to connect and take its join secret
+const PENDING_JOIN_FOR: Duration = Duration::from_secs(120);
 
 struct Inner {
     settings: Settings,
@@ -245,6 +268,7 @@ struct Inner {
     pairing_misses: u32,
     last_sent: String,
     icon_cache: HashMap<String, Option<String>>,
+    pending_joins: Vec<PendingJoin>,
 }
 
 pub struct Activity {
@@ -277,6 +301,7 @@ impl Activity {
                 pairing_misses: 0,
                 last_sent: String::new(),
                 icon_cache: HashMap::new(),
+                pending_joins: Vec::new(),
             }),
             next_key: AtomicU64::new(1),
         })
@@ -520,6 +545,11 @@ impl Activity {
             self.drop_source(&mut inner, key);
             return;
         };
+        let entry = Self::list_entry_of(&inner, pid);
+        let game_id = entry
+            .as_ref()
+            .filter(|e| e.category == "game" && !e.is_user())
+            .map(|e| e.id.clone());
         let activity = with_list_picture(
             DataActivity {
                 name: activity.name.clone().or_else(|| Some(shown_name.clone())),
@@ -527,7 +557,7 @@ impl Activity {
                 application_id: Some(client_id.to_string()),
                 ..activity
             },
-            Self::list_entry_of(&inner, pid).as_ref(),
+            entry.as_ref(),
         );
         inner.sources.retain(|s| s.key != key);
         inner.sources.push(Source {
@@ -536,6 +566,7 @@ impl Activity {
             app_name: shown_name,
             pid,
             activity,
+            game_id,
         });
         self.notify(&mut inner);
     }
@@ -547,7 +578,17 @@ impl Activity {
             return None;
         }
         let key = self.key();
-        inner.conns.insert(key, Conn { task: None, compat });
+        inner.conns.insert(
+            key,
+            Conn {
+                task: None,
+                compat,
+                tx: None,
+                client_id: None,
+                join_listener: false,
+                secret: None,
+            },
+        );
         Some(key)
     }
 
@@ -576,15 +617,31 @@ impl Activity {
         self.started(key, task);
     }
 
-    async fn serve_rpc<S>(self: Arc<Self>, key: u64, mut stream: S, compat: bool)
+    async fn serve_rpc<S>(self: Arc<Self>, key: u64, stream: S, compat: bool)
     where
-        S: AsyncRead + AsyncWrite + Unpin,
+        S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
+        // the writer is its own task, so a join secret can reach the game
+        // while this side waits for the game to speak
+        let (mut read, mut write) = tokio::io::split(stream);
+        let (tx, mut rx) = unbounded_channel::<Vec<u8>>();
+        if let Some(c) = self.lock().conns.get_mut(&key) {
+            c.tx = Some(tx.clone());
+        }
+        let writer = spawn(async move {
+            while let Some(bytes) = rx.recv().await {
+                if write.write_all(&bytes).await.is_err() {
+                    break;
+                }
+            }
+            let _ = write.flush().await;
+            let _ = write.shutdown().await;
+        });
         let mut reader = FrameReader::default();
         let mut connection = Connection::new(compat);
         let mut buf = vec![0u8; 16 * 1024];
         'read: loop {
-            let n = match stream.read(&mut buf).await {
+            let n = match read.read(&mut buf).await {
                 Ok(0) | Err(_) => break,
                 Ok(n) => n,
             };
@@ -595,33 +652,126 @@ impl Activity {
             for frame in frames {
                 let step = connection.receive(&frame);
                 for out in &step.send {
-                    if stream
-                        .write_all(&encode_frame(out.op, &out.data))
-                        .await
-                        .is_err()
-                    {
+                    if tx.send(encode_frame(out.op, &out.data)).is_err() {
                         break 'read;
                     }
                 }
                 for change in step.changes {
-                    if let Change::Activity {
-                        client_id,
-                        pid,
-                        activity,
-                    } = change
-                    {
-                        self.on_app_activity(key, &client_id, pid, activity.map(|a| *a));
+                    match change {
+                        Change::Ready { client_id } => self.on_ready(key, client_id),
+                        Change::Activity {
+                            client_id,
+                            pid,
+                            activity,
+                            secret,
+                        } => {
+                            self.keep_secret(key, secret);
+                            self.on_app_activity(key, &client_id, pid, activity.map(|a| *a));
+                        }
+                        Change::JoinListener { on } => self.on_join_listener(key, on),
+                        Change::Close => {}
                     }
                 }
                 if step.close {
-                    let _ = stream.flush().await;
                     tokio::time::sleep(Duration::from_millis(200)).await;
                     break 'read;
                 }
             }
         }
-        let _ = stream.shutdown().await;
+        drop(tx);
         self.gone(key);
+        let _ = writer.await;
+    }
+
+    fn on_ready(&self, key: u64, client_id: String) {
+        if let Some(c) = self.lock().conns.get_mut(&key) {
+            c.client_id = Some(client_id);
+        }
+    }
+
+    fn keep_secret(&self, key: u64, secret: Option<String>) {
+        if let Some(c) = self.lock().conns.get_mut(&key) {
+            c.secret = secret;
+        }
+    }
+
+    /// A game listens for joins: a secret waiting for it is handed over
+    fn on_join_listener(&self, key: u64, on: bool) {
+        let mut inner = self.lock();
+        let Some(app_id) = inner.conns.get_mut(&key).and_then(|c| {
+            c.join_listener = on;
+            c.client_id.clone()
+        }) else {
+            return;
+        };
+        if !on {
+            return;
+        }
+        inner
+            .pending_joins
+            .retain(|p| p.since.elapsed() < PENDING_JOIN_FOR);
+        if let Some(at) = inner.pending_joins.iter().position(|p| p.app_id == app_id) {
+            let pending = inner.pending_joins.remove(at);
+            if let Some(tx) = inner.conns.get(&key).and_then(|c| c.tx.clone()) {
+                let frame = join_dispatch(&pending.secret);
+                let _ = tx.send(encode_frame(frame.op, &frame.data));
+            }
+        }
+    }
+
+    /// The join secret a game of this person set, when the person accepts a
+    /// request or sends an invite
+    fn join_secret(&self, app_id: &str) -> Option<String> {
+        self.lock()
+            .conns
+            .values()
+            .find(|c| c.client_id.as_deref() == Some(app_id))
+            .and_then(|c| c.secret.clone())
+    }
+
+    /// Join someone's game: hand the secret to the game if it runs and
+    /// listens, else start it when it is a Steam game on Zrzur's own list
+    /// (the secret waits for it). "sent", "launched" or "unavailable".
+    fn join(
+        &self,
+        app_id: Option<&str>,
+        game_id: Option<&str>,
+        name: Option<&str>,
+        secret: Option<&str>,
+    ) -> &'static str {
+        let mut inner = self.lock();
+        if let (Some(app_id), Some(secret)) = (app_id, secret) {
+            let listening = inner
+                .conns
+                .values()
+                .find(|c| c.join_listener && c.client_id.as_deref() == Some(app_id))
+                .and_then(|c| c.tx.clone());
+            if let Some(tx) = listening {
+                let frame = join_dispatch(secret);
+                if tx.send(encode_frame(frame.op, &frame.data)).is_ok() {
+                    return "sent";
+                }
+            }
+        }
+        let Some(steam) = steam_app_of(shipped_list(), game_id, name) else {
+            return "unavailable";
+        };
+        if let (Some(app_id), Some(secret)) = (app_id, secret) {
+            inner
+                .pending_joins
+                .retain(|p| p.since.elapsed() < PENDING_JOIN_FOR && p.app_id != app_id);
+            inner.pending_joins.push(PendingJoin {
+                app_id: app_id.to_string(),
+                secret: secret.to_string(),
+                since: Instant::now(),
+            });
+        }
+        drop(inner);
+        // built from the list's number only
+        match tauri_plugin_opener::open_url(format!("steam://run/{steam}"), None::<&str>) {
+            Ok(()) => "launched",
+            Err(_) => "unavailable",
+        }
     }
 
     async fn listen_first_free(
@@ -977,6 +1127,7 @@ impl Activity {
                         app_name: EXTENSION_NAME.into(),
                         pid: None,
                         activity,
+                        game_id: None,
                     });
                     self.notify(&mut inner);
                 }
@@ -1081,6 +1232,27 @@ impl Activity {
         match op {
             "state" => Ok(state(&self.lock())),
             "current" => Ok(current(&self.lock())),
+            // the join secret of the person's own game, for Accept and invites
+            "joinSecret" => {
+                let app = text("applicationId").unwrap_or_default();
+                Ok(self
+                    .join_secret(&app)
+                    .map(Value::from)
+                    .unwrap_or(Value::Null))
+            }
+            // join someone's game after they let you in or you pressed Join
+            "join" => {
+                let get = text;
+                let secret = get("secret").filter(|s| {
+                    !s.is_empty() && s.len() <= SECRET_MAX && !s.chars().any(char::is_control)
+                });
+                Ok(Value::from(self.join(
+                    get("applicationId").as_deref(),
+                    get("gameId").as_deref(),
+                    get("name").as_deref(),
+                    secret.as_deref(),
+                )))
+            }
             "icons" => {
                 let me = self.clone();
                 Ok(Value::Object(
@@ -1305,14 +1477,25 @@ fn current(inner: &Inner) -> Value {
             .overrides
             .get(&d.entry.id)
             .is_some_and(|o| o.name.is_some());
-        Some(desktop_activity(&d.entry, renamed, since))
+        Some((
+            desktop_activity(&d.entry, renamed, since),
+            // a renamed program keeps what it really is to itself
+            (!renamed && !d.entry.is_user() && d.entry.category == "game")
+                .then(|| d.entry.id.clone()),
+        ))
     });
     let mut out = json!({
         "rpc": top.map(|t| &t.activity),
-        "desktop": desktop,
+        "desktop": desktop.as_ref().map(|(activity, _)| activity),
     });
     if let Some(t) = top {
         out["rpcApp"] = Value::from(t.app_name.clone());
+        if let Some(id) = &t.game_id {
+            out["rpcGameId"] = Value::from(id.clone());
+        }
+    }
+    if let Some((_, Some(id))) = &desktop {
+        out["desktopGameId"] = Value::from(id.clone());
     }
     out
 }

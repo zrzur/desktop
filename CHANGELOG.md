@@ -4,6 +4,10 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Invites to play and Ask to Join: when a game you play through Zrzur's presence connection can take people in, friends can join it from an invite or a request you accept. Zrzur hands the game its join information, or starts a Steam game from its list of games and hands it over when the game connects. Other games open in voice, and you join through the game's friends list.
+
 ## [26.4.1] - 2026-12-10
 
 ### Fixed
