@@ -520,8 +520,8 @@
     },
     {
       "path": "src-tauri/pages/index.html",
-      "sha256": "d95529f5d69b446dd65b97f9d87ca6ad87e6ed1497ae05e00a36fe670a7e0f72",
-      "bytes": 11351,
+      "sha256": "fa4b2b4953f268087c3544e39b7e67de6e996111f3797251a5c8b79cbb5f48bf",
+      "bytes": 11389,
       "category": "product-source-or-build-manifest"
     },
     {
