@@ -53,6 +53,23 @@ export const activity = Object.freeze({
   /** The system's icons of programs on this computer, as data URLs */
   icons: () => call("icons"),
   current: () => call("current"),
+  /**
+   * The join secret your own game set (`secrets.join`), to pass on when you
+   * accept a join request or send an invite; null when there is none
+   */
+  joinSecret: (applicationId: string) => call("joinSecret", { applicationId: String(applicationId) }),
+  /**
+   * Join someone's game: hands the secret to the game if it runs and
+   * listens, else starts it when it is a Steam game on Zrzur's list.
+   * Answers "sent", "launched" or "unavailable".
+   */
+  join: (target: { applicationId?: string; gameId?: string; name?: string; secret?: string }) =>
+    call("join", {
+      applicationId: typeof target?.applicationId === "string" ? target.applicationId : undefined,
+      gameId: typeof target?.gameId === "string" ? target.gameId : undefined,
+      name: typeof target?.name === "string" ? target.name : undefined,
+      secret: typeof target?.secret === "string" ? target.secret : undefined,
+    }),
   setSharing: (on: boolean) => call("setSharing", { on: on === true }),
   setDetection: (on: boolean) => call("setDetection", { on: on === true }),
   setEntry: (id: string, change: { name?: string; off?: boolean }) =>
