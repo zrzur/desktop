@@ -125,8 +125,7 @@ function plain(call: OverlayCall | null): string {
       playing && typeof playing.name === "string" && playing.name
         ? {
             name: playing.name,
-            since:
-              typeof playing.since === "number" && Number.isFinite(playing.since) ? playing.since : 0,
+            since: typeof playing.since === "number" && Number.isFinite(playing.since) ? playing.since : 0,
             picture: typeof playing.picture === "string" ? playing.picture : "",
           }
         : null,

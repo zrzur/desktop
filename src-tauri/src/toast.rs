@@ -40,8 +40,8 @@ pub fn register(icon_png: &[u8]) {
     for b in icon_png {
         hash = (hash ^ *b as u32).wrapping_mul(0x01000193);
     }
-    let icon = dirs::data_local_dir()
-        .map(|d| d.join(APP_ID).join(format!("toast-icon-{hash:08x}.png")));
+    let icon =
+        dirs::data_local_dir().map(|d| d.join(APP_ID).join(format!("toast-icon-{hash:08x}.png")));
     if let Some(icon) = &icon {
         if std::fs::read(icon).ok().as_deref() != Some(icon_png) {
             if let Some(dir) = icon.parent() {

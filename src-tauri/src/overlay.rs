@@ -51,7 +51,14 @@ const MAX_TILES: usize = 12;
 /// The largest still of a camera or a screen (a small JPEG)
 const MAX_FRAME: usize = 64_000;
 /// The overlay's widgets, as the page and the settings file name them
-pub const WIDGETS: [&str; 6] = ["voice", "notifications", "chat", "video", "streams", "activity"];
+pub const WIDGETS: [&str; 6] = [
+    "voice",
+    "notifications",
+    "chat",
+    "video",
+    "streams",
+    "activity",
+];
 
 /// Text from the page, made safe to show: no control characters, bounded
 fn cut(s: &str, n: usize) -> String {
@@ -152,7 +159,8 @@ impl Call {
     pub fn cleaned(mut self) -> Self {
         self.channel = cut(&self.channel, 64);
         self.server = cut(&self.server, 64);
-        self.tiles.retain(|t| t.kind == "camera" || t.kind == "screen");
+        self.tiles
+            .retain(|t| t.kind == "camera" || t.kind == "screen");
         self.tiles.truncate(MAX_TILES);
         for t in &mut self.tiles {
             t.id = cut(&t.id, 128);
@@ -372,7 +380,12 @@ pub struct Widgets(pub Vec<(&'static str, Widget)>);
 
 impl Default for Widgets {
     fn default() -> Self {
-        Widgets(WIDGETS.iter().map(|n| (*n, Widget::default_of(n))).collect())
+        Widgets(
+            WIDGETS
+                .iter()
+                .map(|n| (*n, Widget::default_of(n)))
+                .collect(),
+        )
     }
 }
 
@@ -396,8 +409,16 @@ impl Widgets {
                     (
                         *name,
                         Widget {
-                            x: if w.get("x").is_some() { place(num("x")) } else { d.x },
-                            y: if w.get("y").is_some() { place(num("y")) } else { d.y },
+                            x: if w.get("x").is_some() {
+                                place(num("x"))
+                            } else {
+                                d.x
+                            },
+                            y: if w.get("y").is_some() {
+                                place(num("y"))
+                            } else {
+                                d.y
+                            },
                             pinned: w.get("pinned").and_then(Value::as_bool).unwrap_or(d.pinned),
                             size: num("size")
                                 .filter(|n| n.is_finite())
@@ -415,7 +436,12 @@ impl Widgets {
     }
 
     pub fn get(&self, name: &str) -> &Widget {
-        &self.0.iter().find(|(n, _)| *n == name).expect("every widget is listed").1
+        &self
+            .0
+            .iter()
+            .find(|(n, _)| *n == name)
+            .expect("every widget is listed")
+            .1
     }
 
     pub fn to_map(&self) -> serde_json::Map<String, Value> {
@@ -533,11 +559,17 @@ impl Action {
                     if let Some(b) = v.get("pinned").and_then(Value::as_bool) {
                         change.insert("pinned".into(), json!(b));
                     }
-                    if let Some(n) = v.get("size").and_then(Value::as_f64).filter(|n| n.is_finite()) {
+                    if let Some(n) = v
+                        .get("size")
+                        .and_then(Value::as_f64)
+                        .filter(|n| n.is_finite())
+                    {
                         change.insert("size".into(), json!(n.round().clamp(0.0, 1.0)));
                     }
-                    if let Some(n) =
-                        v.get("opacity").and_then(Value::as_f64).filter(|n| n.is_finite())
+                    if let Some(n) = v
+                        .get("opacity")
+                        .and_then(Value::as_f64)
+                        .filter(|n| n.is_finite())
                     {
                         change.insert("opacity".into(), json!(n.clamp(0.2, 1.0)));
                     }
@@ -710,12 +742,15 @@ impl Overlay {
     pub fn frames(&self, frames: serde_json::Map<String, Value>) {
         let inner = self.inner.lock().unwrap();
         let (camera, screen) = inner.want;
-        let Some(call) = inner.call.as_ref() else { return };
+        let Some(call) = inner.call.as_ref() else {
+            return;
+        };
         let ok: serde_json::Map<String, Value> = frames
             .into_iter()
             .filter(|(id, data)| {
                 let kind_wanted = call.tiles.iter().any(|t| {
-                    &t.id == id && ((t.kind == "camera" && camera) || (t.kind == "screen" && screen))
+                    &t.id == id
+                        && ((t.kind == "camera" && camera) || (t.kind == "screen" && screen))
                 });
                 kind_wanted && data.as_str().is_some_and(still_ok)
             })
@@ -1173,10 +1208,7 @@ impl Overlay {
         }
         // the game's screen when it opened; else the one in front
         let area = if open {
-            inner
-                .game
-                .and_then(native::area_of)
-                .or(front.area)
+            inner.game.and_then(native::area_of).or(front.area)
         } else {
             front.area
         };
@@ -1312,8 +1344,8 @@ mod native {
     };
     use windows_sys::Win32::System::Threading::{GetCurrentProcessId, GetCurrentThreadId};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        MapVirtualKeyW, RegisterHotKey, UnregisterHotKey, MAPVK_VSC_TO_VK_EX, MOD_ALT,
-        MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
+        MapVirtualKeyW, RegisterHotKey, UnregisterHotKey, MAPVK_VSC_TO_VK_EX, MOD_ALT, MOD_CONTROL,
+        MOD_NOREPEAT, MOD_SHIFT,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         AllowSetForegroundWindow, GetClassNameW, GetDesktopWindow, GetForegroundWindow,
@@ -1703,7 +1735,10 @@ mod tests {
         };
         let off = Settings { on: false, ..on() };
         assert_eq!(shown_people(Some(&two), &off, false), None);
-        assert_eq!(shown_people(Some(&two), &on(), false).map(|l| l.len()), Some(2));
+        assert_eq!(
+            shown_people(Some(&two), &on(), false).map(|l| l.len()),
+            Some(2)
+        );
     }
 
     #[test]
@@ -1792,7 +1827,10 @@ mod tests {
         let k = KeyBind::parse("Shift+Backquote").unwrap();
         assert!(k.shift && !k.ctrl && !k.alt);
         assert_eq!(k.label(), "Shift+`");
-        assert_eq!(KeyBind::parse("Ctrl+Shift+KeyO").unwrap().label(), "Ctrl+Shift+O");
+        assert_eq!(
+            KeyBind::parse("Ctrl+Shift+KeyO").unwrap().label(),
+            "Ctrl+Shift+O"
+        );
         assert_eq!(KeyBind::parse("Win+KeyO"), None);
         assert_eq!(KeyBind::parse("Shift+ShiftLeft"), None);
         assert_eq!(KeyBind::parse("Shift+Nope"), None);
@@ -1801,7 +1839,10 @@ mod tests {
 
     #[test]
     fn actions_are_checked() {
-        assert_eq!(Action::parse(&json!({"type": "close"})), Some(Action::Close));
+        assert_eq!(
+            Action::parse(&json!({"type": "close"})),
+            Some(Action::Close)
+        );
         assert_eq!(
             Action::parse(&json!({"type": "moved", "what": "voice", "x": 2, "y": 0.5})),
             Some(Action::Widget {
@@ -1820,10 +1861,14 @@ mod tests {
                     .clone(),
             })
         );
-        assert_eq!(Action::parse(&json!({"type": "widget", "what": "video"})), None);
+        assert_eq!(
+            Action::parse(&json!({"type": "widget", "what": "video"})),
+            None
+        );
         // only the overlay's own settings, each of its kind
-        assert!(Action::parse(&json!({"type": "setting", "key": "overlayNames", "value": 1}))
-            .is_some());
+        assert!(
+            Action::parse(&json!({"type": "setting", "key": "overlayNames", "value": 1})).is_some()
+        );
         assert_eq!(
             Action::parse(&json!({"type": "setting", "key": "overlay", "value": false})),
             None
@@ -1832,13 +1877,21 @@ mod tests {
             Action::parse(&json!({"type": "setting", "key": "overlayBigAvatars", "value": 1})),
             None
         );
-        assert_eq!(Action::parse(&json!({"type": "moved", "what": "x", "x": 0, "y": 0})), None);
+        assert_eq!(
+            Action::parse(&json!({"type": "moved", "what": "x", "x": 0, "y": 0})),
+            None
+        );
         assert_eq!(
             Action::parse(&json!({"type": "volume", "id": "a", "value": 7})),
-            Some(Action::ToPage(json!({"type": "volume", "id": "a", "value": 3.0})))
+            Some(Action::ToPage(
+                json!({"type": "volume", "id": "a", "value": 3.0})
+            ))
         );
         // nothing empty goes out, and no unknown action
-        assert_eq!(Action::parse(&json!({"type": "send", "channel": "c", "text": "  "})), None);
+        assert_eq!(
+            Action::parse(&json!({"type": "send", "channel": "c", "text": "  "})),
+            None
+        );
         assert_eq!(Action::parse(&json!({"type": "eval", "code": "x"})), None);
         assert_eq!(
             Action::parse(&json!({"type": "send", "channel": "c", "text": "hi\nthere"})),
@@ -1888,10 +1941,22 @@ mod tests {
     fn a_call_from_the_page_is_cleaned_of_odd_tiles() {
         let call = Call {
             tiles: vec![
-                Tile { id: "a".into(), kind: "camera".into(), ..Default::default() },
-                Tile { id: "b".into(), kind: "evil".into(), ..Default::default() },
+                Tile {
+                    id: "a".into(),
+                    kind: "camera".into(),
+                    ..Default::default()
+                },
+                Tile {
+                    id: "b".into(),
+                    kind: "evil".into(),
+                    ..Default::default()
+                },
             ],
-            playing: Some(Playing { name: "".into(), since: f64::NAN, picture: "javascript:x".into() }),
+            playing: Some(Playing {
+                name: "".into(),
+                since: f64::NAN,
+                picture: "javascript:x".into(),
+            }),
             ..Default::default()
         }
         .cleaned();

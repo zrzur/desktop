@@ -68,10 +68,10 @@ test("actions from the app reach the page's listeners until they stop", async ()
   installOverlay();
   const seen = [];
   const stop = overlay.onAction((a) => seen.push(a.type));
-  window.__zrzurOverlay.action({ type: "toggleMute" });
-  window.__zrzurOverlay.action("nonsense");
+  globalThis.window.__zrzurOverlay.action({ type: "toggleMute" });
+  globalThis.window.__zrzurOverlay.action("nonsense");
   stop();
-  window.__zrzurOverlay.action({ type: "leave" });
+  globalThis.window.__zrzurOverlay.action({ type: "leave" });
   assert.deepEqual(seen, ["toggleMute"]);
 });
 
