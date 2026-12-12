@@ -844,8 +844,8 @@
     },
     {
       "path": "src-tauri/src/overlay.rs",
-      "sha256": "aa8044fa04fd935de235b2f71f01059e996f8adc2418e6c105a39089689b3f33",
-      "bytes": 68851,
+      "sha256": "a3e2a4121c5652cbd93015a61aefb30ea0eb08c66d78c200a021cb84da92875c",
+      "bytes": 69031,
       "category": "product-source-or-build-manifest"
     },
     {
