@@ -526,14 +526,14 @@
     },
     {
       "path": "src-tauri/pages/overlay.html",
-      "sha256": "86bad6d5c52847e5fdb2c5b9a27b5d22c7fa05f4444f4eeb7c1d1e858e55d2eb",
-      "bytes": 29198,
+      "sha256": "0188049397259d8f837c30d34c1fa49e264ca8e742f8f08f4bd9c819471c3f99",
+      "bytes": 54488,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src-tauri/pages/strings.json",
-      "sha256": "8a0370b4dbe892fa8fafcb61d3cd12a7c6ae3baadafe7ef45cccd972b1491177",
-      "bytes": 25332,
+      "sha256": "ab6d0aebb944adb6aee86e2c574528532c91e7a672fe7eb732bbf2be53d8548b",
+      "bytes": 35757,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -802,8 +802,8 @@
     },
     {
       "path": "src-tauri/src/config.rs",
-      "sha256": "9eee78e1b537a1b5e4b832584addf1496a1d4acefbcf62750b812682e9f3206f",
-      "bytes": 13939,
+      "sha256": "6b4a55d37a4fde3a77f4da8dd289d08cd375a2d9069d36e30eeafd1257671191",
+      "bytes": 13735,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -844,8 +844,8 @@
     },
     {
       "path": "src-tauri/src/overlay.rs",
-      "sha256": "f1555d09b18b5fe7049dd2c1b9abcc995c34681defedb642c868048cb13d690d",
-      "bytes": 51322,
+      "sha256": "c35ccd2ba1a6f2ccad9985a51b005276bdc7c4b1a321543962b41d3fdd9a0647",
+      "bytes": 67836,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -982,8 +982,8 @@
     },
     {
       "path": "src/bridge/overlay.ts",
-      "sha256": "2a70a2c8f925694f3e83dea4c56fc89f381c95673825cc7539bbba5d29382977",
-      "bytes": 5013,
+      "sha256": "6f85d5f5d292d48917a1cc3ff5d9c72742b070e2f164797fed6f7c5ea6d8d1e6",
+      "bytes": 7155,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -1018,8 +1018,8 @@
     },
     {
       "path": "test/overlay.test.mjs",
-      "sha256": "cf09e28ccbd03358187a7885ef6f8a86c60c91558daf1d5f8dfe2193f87e63c5",
-      "bytes": 2644,
+      "sha256": "7827500189f7aeae9f58032737b9a46bd4be62c11a0f67486b7c00c7bb4c4536",
+      "bytes": 3646,
       "category": "synthetic-test-source-or-fixture"
     },
     {
