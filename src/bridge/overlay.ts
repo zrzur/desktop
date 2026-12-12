@@ -14,6 +14,13 @@
  * channel? }`, `{ type: "send", channel, text }`, and `{ type: "open",
  * open }` when it opens or closes. `notify(toast)` shows a new message over
  * the game; `chat(view)` says what the chat shows (null: nothing).
+ *
+ * The overlay also shows cameras and shared screens (`tiles` in the call)
+ * and what the person plays (`playing`). While a widget that shows them is
+ * on screen the app asks for stills with `{ type: "frames", camera, screen }`
+ * and the page sends them with `frames({ [tileId]: "data:image/jpeg;..." })`.
+ * The camera and screen share are toggled with `toggleCamera`/`toggleShare`,
+ * and `{ type: "watch", id }` starts receiving someone's screen.
  */
 import { expose, invoke } from "./ipc";
 
@@ -53,7 +60,27 @@ export type OverlayChat = {
 
 export type OverlayAction = { type: string; [key: string]: unknown };
 
-export type OverlayCall = { channel?: string; people: OverlayPerson[] };
+export type OverlayTile = {
+  id: string;
+  person: string;
+  name: string;
+  kind: "camera" | "screen";
+  watching?: boolean;
+  me?: boolean;
+};
+
+export type OverlayPlaying = { name: string; since?: number; picture?: string };
+
+export type OverlayCall = {
+  channel?: string;
+  server?: string;
+  connected?: boolean;
+  camera?: boolean;
+  sharing?: boolean;
+  people: OverlayPerson[];
+  tiles?: OverlayTile[];
+  playing?: OverlayPlaying | null;
+};
 
 const GAP_MS = 100;
 
@@ -79,8 +106,30 @@ function send(): void {
 
 function plain(call: OverlayCall | null): string {
   if (!call || !Array.isArray(call.people)) return "null";
+  const playing = call.playing;
   return JSON.stringify({
     channel: String(call.channel ?? ""),
+    server: String(call.server ?? ""),
+    connected: call.connected !== false,
+    camera: call.camera === true,
+    sharing: call.sharing === true,
+    tiles: (Array.isArray(call.tiles) ? call.tiles : []).slice(0, 12).map((t) => ({
+      id: String(t.id ?? ""),
+      person: String(t.person ?? ""),
+      name: String(t.name ?? ""),
+      kind: t.kind === "screen" ? "screen" : "camera",
+      watching: t.watching === true,
+      me: t.me === true,
+    })),
+    playing:
+      playing && typeof playing.name === "string" && playing.name
+        ? {
+            name: playing.name,
+            since:
+              typeof playing.since === "number" && Number.isFinite(playing.since) ? playing.since : 0,
+            picture: typeof playing.picture === "string" ? playing.picture : "",
+          }
+        : null,
     people: call.people.slice(0, 50).map((p) => ({
       id: String(p.id ?? ""),
       name: String(p.name ?? ""),
@@ -150,4 +199,13 @@ export const overlay = Object.freeze({
   },
   /** sample people in the chosen corner for ten seconds */
   preview: (): Promise<unknown> => invoke("overlay", { op: "preview" }),
+  /** stills of cameras and screens (small JPEGs), only when the app asked */
+  frames(frames: Record<string, string>): void {
+    const args: Record<string, string> = {};
+    for (const [id, data] of Object.entries(frames ?? {})) {
+      if (typeof data === "string" && data.startsWith("data:image/jpeg;base64,")) args[id] = data;
+    }
+    if (Object.keys(args).length === 0) return;
+    invoke("overlay", { op: "frames", args }).catch(() => undefined);
+  },
 });

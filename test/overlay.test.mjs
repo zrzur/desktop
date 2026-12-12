@@ -74,3 +74,26 @@ test("actions from the app reach the page's listeners until they stop", async ()
   window.__zrzurOverlay.action({ type: "leave" });
   assert.deepEqual(seen, ["toggleMute"]);
 });
+
+test("only JPEG stills go to the app, and the call keeps its tiles and game", async () => {
+  calls.length = 0;
+  overlay.frames({ a: "data:image/jpeg;base64,AAAA", b: "javascript:alert(1)", c: 7 });
+  assert.deepEqual(calls, [["overlay", { op: "frames", args: { a: "data:image/jpeg;base64,AAAA" } }]]);
+  calls.length = 0;
+  overlay.frames({ b: "nope" });
+  assert.equal(calls.length, 0);
+  overlay.update({
+    channel: "Gaming",
+    server: "Jamers",
+    people: [],
+    tiles: [{ id: "u:camera", person: "u", name: "U", kind: "evil", watching: "yes" }],
+    playing: { name: "Overwatch 2", since: Number.NaN, picture: 5 },
+  });
+  await new Promise((r) => setTimeout(r, 150));
+  const sent = calls.find((c) => c[1].op === "update")[1].args;
+  assert.equal(sent.server, "Jamers");
+  assert.deepEqual(sent.tiles, [
+    { id: "u:camera", person: "u", name: "U", kind: "camera", watching: false, me: false },
+  ]);
+  assert.deepEqual(sent.playing, { name: "Overwatch 2", since: 0, picture: "" });
+});

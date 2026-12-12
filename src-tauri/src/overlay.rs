@@ -46,6 +46,12 @@ const MAX_TOASTS: usize = 3;
 const TOAST_TIME: Duration = Duration::from_secs(6);
 /// Messages the chat shows
 const MAX_MESSAGES: usize = 40;
+/// Cameras and screens shown at once
+const MAX_TILES: usize = 12;
+/// The largest still of a camera or a screen (a small JPEG)
+const MAX_FRAME: usize = 64_000;
+/// The overlay's widgets, as the page and the settings file name them
+pub const WIDGETS: [&str; 6] = ["voice", "notifications", "chat", "video", "streams", "activity"];
 
 /// Text from the page, made safe to show: no control characters, bounded
 fn cut(s: &str, n: usize) -> String {
@@ -67,6 +73,16 @@ fn picture(s: &mut String) {
     }
 }
 
+/// A still the overlay may show: a small JPEG, as data, nothing else
+fn still_ok(s: &str) -> bool {
+    const HEAD: &str = "data:image/jpeg;base64,";
+    s.len() <= MAX_FRAME
+        && s.starts_with(HEAD)
+        && s[HEAD.len()..]
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'=')
+}
+
 /// One person in the call, as the page says
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -86,12 +102,48 @@ pub struct Person {
     pub volume: f64,
 }
 
+/// A camera or a shared screen in the call
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Tile {
+    /// The page's name for it (its frames come under this name)
+    pub id: String,
+    /// Whose it is
+    pub person: String,
+    pub name: String,
+    /// "camera" or "screen"
+    pub kind: String,
+    /// Its picture comes in (someone else's screen waits for "Watch")
+    pub watching: bool,
+    pub me: bool,
+}
+
+/// What the person is playing (the activity widget)
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Playing {
+    pub name: String,
+    /// Since when, in milliseconds since 1970 (0: unknown)
+    pub since: f64,
+    /// Its picture (https only)
+    pub picture: String,
+}
+
 /// The call the page is in
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Call {
     pub channel: String,
+    /// The server's name ("" for a direct call)
+    pub server: String,
+    /// Connected (false while it connects again)
+    pub connected: bool,
+    /// The person's own camera and screen share are on
+    pub camera: bool,
+    pub sharing: bool,
     pub people: Vec<Person>,
+    pub tiles: Vec<Tile>,
+    pub playing: Option<Playing>,
 }
 
 impl Call {
@@ -99,6 +151,24 @@ impl Call {
     /// only, a bounded list
     pub fn cleaned(mut self) -> Self {
         self.channel = cut(&self.channel, 64);
+        self.server = cut(&self.server, 64);
+        self.tiles.retain(|t| t.kind == "camera" || t.kind == "screen");
+        self.tiles.truncate(MAX_TILES);
+        for t in &mut self.tiles {
+            t.id = cut(&t.id, 128);
+            t.person = cut(&t.person, 64);
+            t.name = cut(&t.name, 48);
+        }
+        if let Some(p) = &mut self.playing {
+            p.name = cut(&p.name, 64);
+            picture(&mut p.picture);
+            if !p.since.is_finite() || p.since < 0.0 {
+                p.since = 0.0;
+            }
+        }
+        if self.playing.as_ref().is_some_and(|p| p.name.is_empty()) {
+            self.playing = None;
+        }
         self.people.truncate(MAX_PEOPLE);
         for p in &mut self.people {
             p.id = cut(&p.id, 64);
@@ -265,14 +335,110 @@ pub struct Settings {
     pub big_avatars: bool,
     /// 0 always, 1 while speaking, 2 never
     pub names: u8,
-    /// Where the voice box and the chat were dragged to (-1: not moved)
-    pub voice: (f64, f64),
-    pub chat: (f64, f64),
+    /// Each widget's place, pin, size and opacity
+    pub widgets: Widgets,
+}
+
+/// One widget of the overlay
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Widget {
+    /// Where it was dragged to: the share of the screen (-1: its own place)
+    pub x: f64,
+    pub y: f64,
+    /// Shown over the game while the overlay is closed too
+    pub pinned: bool,
+    /// 0 small, 1 large
+    pub size: u8,
+    /// 0.2 to 1
+    pub opacity: f64,
+}
+
+impl Widget {
+    fn default_of(name: &str) -> Self {
+        Widget {
+            x: -1.0,
+            y: -1.0,
+            // who speaks and new messages stay over the game, like Discord's
+            pinned: matches!(name, "voice" | "notifications"),
+            size: 0,
+            opacity: 1.0,
+        }
+    }
+}
+
+/// All the widgets, each with its settings (defaults for any not saved)
+#[derive(Clone, Debug, PartialEq)]
+pub struct Widgets(pub Vec<(&'static str, Widget)>);
+
+impl Default for Widgets {
+    fn default() -> Self {
+        Widgets(WIDGETS.iter().map(|n| (*n, Widget::default_of(n))).collect())
+    }
+}
+
+impl Widgets {
+    /// Read from the settings file or the page: unknown names are left out,
+    /// every value is bounded, anything odd is that widget's default
+    pub fn read(v: &Value) -> Self {
+        let place = |n: Option<f64>| match n.filter(|n| n.is_finite()) {
+            Some(n) if n >= 0.0 => n.min(1.0),
+            _ => -1.0,
+        };
+        Widgets(
+            WIDGETS
+                .iter()
+                .map(|name| {
+                    let d = Widget::default_of(name);
+                    let Some(w) = v.get(*name).filter(|w| w.is_object()) else {
+                        return (*name, d);
+                    };
+                    let num = |k: &str| w.get(k).and_then(Value::as_f64);
+                    (
+                        *name,
+                        Widget {
+                            x: if w.get("x").is_some() { place(num("x")) } else { d.x },
+                            y: if w.get("y").is_some() { place(num("y")) } else { d.y },
+                            pinned: w.get("pinned").and_then(Value::as_bool).unwrap_or(d.pinned),
+                            size: num("size")
+                                .filter(|n| n.is_finite())
+                                .map(|n| n.round().clamp(0.0, 1.0) as u8)
+                                .unwrap_or(d.size),
+                            opacity: num("opacity")
+                                .filter(|n| n.is_finite())
+                                .map(|n| n.clamp(0.2, 1.0))
+                                .unwrap_or(d.opacity),
+                        },
+                    )
+                })
+                .collect(),
+        )
+    }
+
+    pub fn get(&self, name: &str) -> &Widget {
+        &self.0.iter().find(|(n, _)| *n == name).expect("every widget is listed").1
+    }
+
+    pub fn to_map(&self) -> serde_json::Map<String, Value> {
+        self.0
+            .iter()
+            .map(|(n, w)| (n.to_string(), json!(w)))
+            .collect()
+    }
+
+    /// This one changed (dragged, pinned, resized): the rest stay
+    fn with(&self, name: &str, change: &serde_json::Map<String, Value>) -> Self {
+        let mut all = Value::Object(self.to_map());
+        if let Some(Value::Object(w)) = all.get_mut(name) {
+            for (k, v) in change {
+                w.insert(k.clone(), v.clone());
+            }
+        }
+        Widgets::read(&all)
+    }
 }
 
 impl Settings {
     pub fn of(c: &crate::config::Config) -> Self {
-        let place = |n: f64| if n.is_finite() && n >= 0.0 { n.min(1.0) } else { -1.0 };
         Self {
             on: c.overlay,
             always: c.overlay_always,
@@ -284,8 +450,7 @@ impl Settings {
             notifications: c.overlay_notifications,
             big_avatars: c.overlay_big_avatars,
             names: (c.overlay_names.round().clamp(0.0, 2.0)) as u8,
-            voice: (place(c.overlay_voice_x), place(c.overlay_voice_y)),
-            chat: (place(c.overlay_chat_x), place(c.overlay_chat_y)),
+            widgets: Widgets::read(&Value::Object(c.overlay_widgets.clone())),
         }
     }
 }
@@ -302,7 +467,7 @@ pub fn shown_people(call: Option<&Call>, settings: &Settings, open: bool) -> Opt
     if open {
         return Some(call.people.clone());
     }
-    if !call.people.iter().any(|p| !p.me) {
+    if !settings.widgets.get("voice").pinned || !call.people.iter().any(|p| !p.me) {
         return None;
     }
     let list: Vec<Person> = call
@@ -326,8 +491,15 @@ pub fn shown_people(call: Option<&Call>, settings: &Settings, open: bool) -> Opt
 pub enum Action {
     /// Back to the game
     Close,
-    /// The voice box or the chat was dragged (share of the screen)
-    Moved { what: &'static str, x: f64, y: f64 },
+    /// A widget was dragged, pinned, resized or made see-through
+    Widget {
+        what: &'static str,
+        change: serde_json::Map<String, Value>,
+    },
+    /// Every widget back to its own place and settings
+    ResetLayout,
+    /// One of the overlay's own settings (from a widget's settings)
+    Setting(serde_json::Map<String, Value>),
     /// For the page: the call's controls and the chat
     ToPage(Value),
 }
@@ -350,16 +522,53 @@ impl Action {
         };
         Some(match kind {
             "close" => Action::Close,
-            "moved" => Action::Moved {
-                what: match v.get("what")?.as_str()? {
-                    "voice" => "voice",
-                    "chat" => "chat",
-                    _ => return None,
-                },
-                x: share("x")?,
-                y: share("y")?,
-            },
-            "toggleMute" | "toggleDeafen" | "leave" => Action::ToPage(json!({ "type": kind })),
+            "moved" | "widget" => {
+                let name = v.get("what")?.as_str()?;
+                let what = *WIDGETS.iter().find(|w| **w == name)?;
+                let mut change = serde_json::Map::new();
+                if kind == "moved" {
+                    change.insert("x".into(), json!(share("x")?));
+                    change.insert("y".into(), json!(share("y")?));
+                } else {
+                    if let Some(b) = v.get("pinned").and_then(Value::as_bool) {
+                        change.insert("pinned".into(), json!(b));
+                    }
+                    if let Some(n) = v.get("size").and_then(Value::as_f64).filter(|n| n.is_finite()) {
+                        change.insert("size".into(), json!(n.round().clamp(0.0, 1.0)));
+                    }
+                    if let Some(n) =
+                        v.get("opacity").and_then(Value::as_f64).filter(|n| n.is_finite())
+                    {
+                        change.insert("opacity".into(), json!(n.clamp(0.2, 1.0)));
+                    }
+                    if change.is_empty() {
+                        return None;
+                    }
+                }
+                Action::Widget { what, change }
+            }
+            "resetLayout" => Action::ResetLayout,
+            "setting" => {
+                let key = v.get("key")?.as_str()?;
+                let value = v.get("value")?;
+                let ok = match key {
+                    "overlaySpeakingOnly" | "overlayBigAvatars" | "overlayNotifications" => {
+                        value.is_boolean()
+                    }
+                    "overlayNames" => value.as_f64().is_some_and(|n| n.is_finite()),
+                    _ => false,
+                };
+                if !ok {
+                    return None;
+                }
+                let mut m = serde_json::Map::new();
+                m.insert(key.into(), value.clone());
+                Action::Setting(m)
+            }
+            "toggleMute" | "toggleDeafen" | "leave" | "toggleCamera" | "toggleShare" => {
+                Action::ToPage(json!({ "type": kind }))
+            }
+            "watch" => Action::ToPage(json!({ "type": kind, "id": text("id", 128)? })),
             "volume" => {
                 let value = v
                     .get("value")
@@ -415,6 +624,9 @@ struct Inner {
     /// The key that opens the overlay, while the overlay is on
     #[cfg(windows)]
     hotkey: Option<(KeyBind, native::HotKey)>,
+    /// Which stills the page sends now (cameras, screens): only while a
+    /// widget that shows them is on screen
+    want: (bool, bool),
 }
 
 pub struct Overlay {
@@ -492,6 +704,34 @@ impl Overlay {
         self.refresh_soon();
     }
 
+    /// Stills of cameras and screens (a small JPEG each, a few a second):
+    /// straight to the overlay's page, kept nowhere. Only the call's own
+    /// tiles, only while a widget shows them, only JPEG data.
+    pub fn frames(&self, frames: serde_json::Map<String, Value>) {
+        let inner = self.inner.lock().unwrap();
+        let (camera, screen) = inner.want;
+        let Some(call) = inner.call.as_ref() else { return };
+        let ok: serde_json::Map<String, Value> = frames
+            .into_iter()
+            .filter(|(id, data)| {
+                let kind_wanted = call.tiles.iter().any(|t| {
+                    &t.id == id && ((t.kind == "camera" && camera) || (t.kind == "screen" && screen))
+                });
+                kind_wanted && data.as_str().is_some_and(still_ok)
+            })
+            .collect();
+        if ok.is_empty() {
+            return;
+        }
+        #[cfg(windows)]
+        if let Some(w) = inner.window.as_ref().filter(|_| inner.shown) {
+            let _ = w.eval(format!(
+                "window.__zrzurOverlay&&window.__zrzurOverlay.frames({})",
+                Value::Object(ok)
+            ));
+        }
+    }
+
     /// Sample people for ten seconds, wherever the person is
     pub fn preview(self: &Arc<Self>) {
         self.inner.lock().unwrap().demo_until = Some(Instant::now() + Duration::from_secs(10));
@@ -536,22 +776,46 @@ impl Overlay {
     pub fn act(self: &Arc<Self>, action: Action) {
         match action {
             Action::Close => self.set_open(false),
-            Action::Moved { what, x, y } => {
-                let key = if what == "voice" { "overlayVoice" } else { "overlayChat" };
+            Action::Widget { what, change } => {
                 {
-                    let mut place = serde_json::Map::new();
-                    place.insert(format!("{key}X"), json!(x));
-                    place.insert(format!("{key}Y"), json!(y));
                     let shared = self.app.state::<crate::Shared>();
                     let mut c = shared.config.lock().unwrap();
-                    c.apply(&Value::Object(place));
+                    let now = Widgets::read(&Value::Object(c.overlay_widgets.clone()));
+                    c.overlay_widgets = now.with(what, &change).to_map();
+                    c.save();
+                }
+                self.settings_changed();
+            }
+            Action::ResetLayout => {
+                {
+                    let shared = self.app.state::<crate::Shared>();
+                    let mut c = shared.config.lock().unwrap();
+                    c.overlay_widgets = serde_json::Map::new();
+                    c.save();
+                }
+                self.settings_changed();
+            }
+            Action::Setting(m) => {
+                {
+                    let shared = self.app.state::<crate::Shared>();
+                    let mut c = shared.config.lock().unwrap();
+                    c.apply(&Value::Object(m));
                     c.save();
                 }
                 self.settings_changed();
             }
             Action::ToPage(v) => {
-                // the page brings the app forward itself; the overlay goes
-                if v.get("type").and_then(Value::as_str) == Some("openInApp") {
+                // these need the app's window (a screen to pick, the whole
+                // conversation): the overlay goes, the app comes forward
+                let kind = v.get("type").and_then(Value::as_str).unwrap_or("");
+                let sharing = self
+                    .inner
+                    .lock()
+                    .unwrap()
+                    .call
+                    .as_ref()
+                    .is_some_and(|c| c.sharing);
+                if kind == "openInApp" || (kind == "toggleShare" && !sharing) {
                     self.set_open(false);
                     crate::window::bring_back(&self.app);
                 }
@@ -589,6 +853,7 @@ impl Overlay {
             "notifications": s.notifications,
             "bigAvatars": s.big_avatars,
             "names": s.names,
+            "widgets": s.widgets.to_map(),
             "open": self.inner.lock().unwrap().open,
         })
     }
@@ -633,6 +898,8 @@ impl Overlay {
                     ..Default::default()
                 },
             ],
+            connected: true,
+            ..Default::default()
         }
     }
 
@@ -664,12 +931,50 @@ impl Overlay {
             "overlayChat",
             "overlayVoice",
             "overlayCantSend",
+            "overlayCamera",
+            "overlayCameraOff",
+            "overlayShare",
+            "overlayStopShare",
+            "overlayConnected",
+            "overlayConnecting",
+            "overlayNotifications",
+            "overlayVideo",
+            "overlayStreams",
+            "overlayActivity",
+            "overlayPlaying",
+            "overlayWatch",
+            "overlayWatchStream",
+            "overlayPin",
+            "overlayUnpin",
+            "overlaySettings",
+            "overlayOpacity",
+            "overlaySize",
+            "overlaySmall",
+            "overlayLarge",
+            "overlayNames",
+            "overlayNamesAlways",
+            "overlayNamesSpeaking",
+            "overlayNamesNever",
+            "overlaySpeakingOnly",
+            "overlayBigAvatars",
+            "overlayShowMessages",
+            "overlayResetLayout",
+            "overlayLive",
+            "overlayNoVideo",
+            "overlayNoStreams",
+            "overlayNotPlaying",
+            "overlayNoMessages",
+            "overlayDirect",
         ] {
             words.insert(k.into(), Value::String(crate::strings::text(lang, k)));
         }
         words.insert(
             "overlayHint".into(),
             Value::String(crate::strings::text(lang, "overlayHint").replace("{key}", key_label)),
+        );
+        words.insert(
+            "overlayReply".into(),
+            Value::String(crate::strings::text(lang, "overlayReply").replace("{key}", key_label)),
         );
         Value::Object(words)
     }
@@ -714,6 +1019,9 @@ impl Overlay {
         let open = inner.open;
         if !open {
             inner.toasts.retain(|(_, until)| now < *until);
+            if !settings.widgets.get("notifications").pinned {
+                inner.toasts.clear();
+            }
         }
         let demo_call = demo.then(|| self.demo());
         let people = if demo {
@@ -721,7 +1029,22 @@ impl Overlay {
         } else {
             shown_people(inner.call.as_ref(), &settings, open)
         };
-        let anything = open || people.is_some() || !inner.toasts.is_empty();
+        // pinned widgets with something in them keep the window too
+        let w = &settings.widgets;
+        let call_on = settings.on && inner.call.is_some();
+        let tiles_of = |kind: &str| {
+            inner
+                .call
+                .as_ref()
+                .is_some_and(|c| c.tiles.iter().any(|t| t.kind == kind))
+        };
+        let pinned_extra = call_on
+            && ((w.get("video").pinned && tiles_of("camera"))
+                || (w.get("streams").pinned && tiles_of("screen"))
+                || (w.get("activity").pinned
+                    && inner.call.as_ref().is_some_and(|c| c.playing.is_some())));
+        let toasts_shown = w.get("notifications").pinned && !inner.toasts.is_empty();
+        let anything = open || people.is_some() || toasts_shown || pinned_extra;
         if !anything {
             // nothing to show: the window goes, and its memory with it
             if let Some(w) = inner.window.take() {
@@ -734,6 +1057,8 @@ impl Overlay {
             inner.shown = false;
             inner.sent.clear();
             inner.ticking = false;
+            drop(inner);
+            self.want_frames(false, false);
             return;
         }
 
@@ -807,23 +1132,35 @@ impl Overlay {
             }
             // the messages were for the game: they are old news by now
             inner.toasts.clear();
+            drop(inner);
+            self.want_frames(false, false);
             return;
         }
         let loaded = inner.loaded.as_deref() == Some(w.label());
         if loaded {
             let label = settings.key.label();
+            let call = inner.call.as_ref();
             let draw = json!({
                 "open": open,
                 "people": people.unwrap_or_default(),
-                "inCall": inner.call.is_some(),
+                "inCall": call.is_some(),
+                "channel": call.map(|c| c.channel.clone()).unwrap_or_default(),
+                "server": call.map(|c| c.server.clone()).unwrap_or_default(),
+                "connected": call.is_some_and(|c| c.connected),
+                "camera": call.is_some_and(|c| c.camera),
+                "sharing": call.is_some_and(|c| c.sharing),
+                "tiles": call.map(|c| c.tiles.clone()).unwrap_or_default(),
+                "playing": call.and_then(|c| c.playing.clone()),
+                "widgets": settings.widgets.to_map(),
+                "speakingOnly": settings.speaking_only,
+                "notifications": settings.notifications,
+                "keyLabel": label.clone(),
                 "toasts": inner.toasts.iter().map(|(t, _)| t).collect::<Vec<_>>(),
                 "chat": if open { json!(inner.chat) } else { Value::Null },
                 "corner": settings.corner,
                 "rtl": self.language() == "ar",
                 "bigAvatars": settings.big_avatars,
                 "names": settings.names,
-                "voice": [settings.voice.0, settings.voice.1],
-                "chatAt": [settings.chat.0, settings.chat.1],
                 "words": self.words(&label),
             })
             .to_string();
@@ -862,6 +1199,26 @@ impl Overlay {
                 inner.shown = true;
             }
         }
+        // stills only for widgets on screen now
+        let shown = inner.shown;
+        let w = &settings.widgets;
+        let camera = shown && (open || w.get("video").pinned);
+        let screen = shown && (open || w.get("streams").pinned);
+        drop(inner);
+        self.want_frames(camera, screen);
+    }
+
+    /// Tell the page which stills to send (only when that changes)
+    #[cfg_attr(not(windows), allow(dead_code))]
+    fn want_frames(&self, camera: bool, screen: bool) {
+        {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.want == (camera, screen) {
+                return;
+            }
+            inner.want = (camera, screen);
+        }
+        self.tell_page(json!({ "type": "frames", "camera": camera, "screen": screen }));
     }
 
     #[cfg(windows)]
@@ -1280,6 +1637,12 @@ pub async fn overlay(app: AppHandle, op: String, args: Option<Value>) -> Result<
             Ok(Value::Null)
         }
         "state" => Ok(o.state()),
+        "frames" => {
+            if let Value::Object(m) = args {
+                o.frames(m);
+            }
+            Ok(Value::Null)
+        }
         "preview" => {
             o.preview();
             Ok(Value::Null)
@@ -1320,8 +1683,7 @@ mod tests {
             notifications: true,
             big_avatars: false,
             names: 0,
-            voice: (-1.0, -1.0),
-            chat: (-1.0, -1.0),
+            widgets: Widgets::default(),
         }
     }
 
@@ -1330,12 +1692,14 @@ mod tests {
         let alone = Call {
             channel: "c".into(),
             people: vec![person("me", true, true)],
+            ..Default::default()
         };
         assert_eq!(shown_people(Some(&alone), &on(), false), None);
         assert_eq!(shown_people(None, &on(), false), None);
         let two = Call {
             channel: "c".into(),
             people: vec![person("me", true, false), person("a", false, false)],
+            ..Default::default()
         };
         let off = Settings { on: false, ..on() };
         assert_eq!(shown_people(Some(&two), &off, false), None);
@@ -1351,6 +1715,7 @@ mod tests {
         let alone = Call {
             channel: "c".into(),
             people: vec![person("me", true, false)],
+            ..Default::default()
         };
         assert_eq!(shown_people(Some(&alone), &only, true).unwrap().len(), 1);
     }
@@ -1364,11 +1729,13 @@ mod tests {
         let call = Call {
             channel: "c".into(),
             people: vec![person("me", true, false), person("a", false, true)],
+            ..Default::default()
         };
         assert_eq!(shown_people(Some(&call), &only, false).unwrap().len(), 1);
         let quiet = Call {
             channel: "c".into(),
             people: vec![person("me", true, false), person("a", false, false)],
+            ..Default::default()
         };
         assert_eq!(shown_people(Some(&quiet), &only, false), Some(vec![]));
     }
@@ -1386,6 +1753,7 @@ mod tests {
         let c = Call {
             channel: "voice".into(),
             people,
+            ..Default::default()
         }
         .cleaned();
         assert_eq!(c.people.len(), MAX_PEOPLE);
@@ -1436,11 +1804,33 @@ mod tests {
         assert_eq!(Action::parse(&json!({"type": "close"})), Some(Action::Close));
         assert_eq!(
             Action::parse(&json!({"type": "moved", "what": "voice", "x": 2, "y": 0.5})),
-            Some(Action::Moved {
+            Some(Action::Widget {
                 what: "voice",
-                x: 1.0,
-                y: 0.5
+                change: json!({"x": 1.0, "y": 0.5}).as_object().unwrap().clone(),
             })
+        );
+        assert_eq!(
+            Action::parse(&json!({"type": "widget", "what": "video", "pinned": true,
+                "opacity": 0.01, "size": 5})),
+            Some(Action::Widget {
+                what: "video",
+                change: json!({"pinned": true, "opacity": 0.2, "size": 1.0})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            })
+        );
+        assert_eq!(Action::parse(&json!({"type": "widget", "what": "video"})), None);
+        // only the overlay's own settings, each of its kind
+        assert!(Action::parse(&json!({"type": "setting", "key": "overlayNames", "value": 1}))
+            .is_some());
+        assert_eq!(
+            Action::parse(&json!({"type": "setting", "key": "overlay", "value": false})),
+            None
+        );
+        assert_eq!(
+            Action::parse(&json!({"type": "setting", "key": "overlayBigAvatars", "value": 1})),
+            None
         );
         assert_eq!(Action::parse(&json!({"type": "moved", "what": "x", "x": 0, "y": 0})), None);
         assert_eq!(
@@ -1472,5 +1862,40 @@ mod tests {
         // a key nobody can press gives the default one
         c.overlay_key = "Hyper+Q".into();
         assert_eq!(Settings::of(&c).key.label(), "Shift+`");
+        // voice and notifications pinned at first; odd entries are defaults
+        let w = &Settings::of(&c).widgets;
+        assert!(w.get("voice").pinned && w.get("notifications").pinned);
+        assert!(!w.get("video").pinned && !w.get("chat").pinned);
+        c.overlay_widgets = json!({"video": {"pinned": "yes", "opacity": 9, "x": 0.3}})
+            .as_object()
+            .unwrap()
+            .clone();
+        let v = Settings::of(&c).widgets.get("video").clone();
+        assert_eq!((v.pinned, v.opacity, v.x, v.y), (false, 1.0, 0.3, -1.0));
+    }
+
+    #[test]
+    fn stills_are_small_jpeg_data_only() {
+        assert!(still_ok("data:image/jpeg;base64,/9j/4AAQSkZJRg=="));
+        assert!(!still_ok("data:image/png;base64,iVBOR"));
+        assert!(!still_ok("data:image/jpeg;base64,\"><script>"));
+        assert!(!still_ok("https://example.com/a.jpg"));
+        let big = format!("data:image/jpeg;base64,{}", "A".repeat(MAX_FRAME));
+        assert!(!still_ok(&big));
+    }
+
+    #[test]
+    fn a_call_from_the_page_is_cleaned_of_odd_tiles() {
+        let call = Call {
+            tiles: vec![
+                Tile { id: "a".into(), kind: "camera".into(), ..Default::default() },
+                Tile { id: "b".into(), kind: "evil".into(), ..Default::default() },
+            ],
+            playing: Some(Playing { name: "".into(), since: f64::NAN, picture: "javascript:x".into() }),
+            ..Default::default()
+        }
+        .cleaned();
+        assert_eq!(call.tiles.len(), 1);
+        assert!(call.playing.is_none());
     }
 }
