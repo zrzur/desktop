@@ -46,6 +46,21 @@ pub struct Config {
     /// 0 top left, 1 top right, 2 bottom left, 3 bottom right (a number
     /// of any kind in the file: it is rounded and bounded where used)
     pub overlay_corner: f64,
+    /// The key that opens the overlay over a game ("Shift+Backquote": a
+    /// `KeyboardEvent.code` with Ctrl/Shift/Alt before it)
+    pub overlay_key: String,
+    /// New messages (direct and mentions) show over the game
+    pub overlay_notifications: bool,
+    /// Large pictures in the voice box
+    pub overlay_big_avatars: bool,
+    /// Names in the voice box: 0 always, 1 while speaking, 2 never
+    pub overlay_names: f64,
+    /// Where the voice box and the chat were dragged to: the share of the
+    /// screen's width and height (-1: not moved, the corner decides)
+    pub overlay_voice_x: f64,
+    pub overlay_voice_y: f64,
+    pub overlay_chat_x: f64,
+    pub overlay_chat_y: f64,
     #[serde(flatten)]
     pub other: Map<String, Value>,
 }
@@ -69,6 +84,15 @@ impl Default for Config {
             overlay_always: false,
             overlay_speaking_only: true,
             overlay_corner: 0.0,
+            // Discord's key, which players already know
+            overlay_key: "Shift+Backquote".into(),
+            overlay_notifications: true,
+            overlay_big_avatars: false,
+            overlay_names: 0.0,
+            overlay_voice_x: -1.0,
+            overlay_voice_y: -1.0,
+            overlay_chat_x: -1.0,
+            overlay_chat_y: -1.0,
             other: Map::new(),
         }
     }
@@ -180,6 +204,36 @@ impl Config {
                 "overlay" => &mut self.overlay,
                 "overlayAlways" => &mut self.overlay_always,
                 "overlaySpeakingOnly" => &mut self.overlay_speaking_only,
+                "overlayKey" => {
+                    if let Some(key) = value
+                        .as_str()
+                        .filter(|k| crate::overlay::KeyBind::parse(k).is_some())
+                    {
+                        self.overlay_key = key.to_string();
+                    }
+                    continue;
+                }
+                "overlayNotifications" => &mut self.overlay_notifications,
+                "overlayBigAvatars" => &mut self.overlay_big_avatars,
+                "overlayNames" => {
+                    if let Some(n) = value.as_f64().filter(|n| n.is_finite()) {
+                        self.overlay_names = n.round().clamp(0.0, 2.0);
+                    }
+                    continue;
+                }
+                "overlayVoiceX" | "overlayVoiceY" | "overlayChatX" | "overlayChatY" => {
+                    if let Some(n) = value.as_f64().filter(|n| n.is_finite()) {
+                        let place = match key.as_str() {
+                            "overlayVoiceX" => &mut self.overlay_voice_x,
+                            "overlayVoiceY" => &mut self.overlay_voice_y,
+                            "overlayChatX" => &mut self.overlay_chat_x,
+                            _ => &mut self.overlay_chat_y,
+                        };
+                        // -1 puts it back in its corner
+                        *place = if n < 0.0 { -1.0 } else { n.min(1.0) };
+                    }
+                    continue;
+                }
                 "overlayCorner" => {
                     if let Some(n) = value.as_f64().filter(|n| n.is_finite()) {
                         self.overlay_corner = n.round().clamp(0.0, 3.0);
@@ -228,6 +282,15 @@ mod tests {
         assert_eq!(c.overlay_corner, 3.0);
         c.apply(&json!({"overlayCorner": "x"}));
         assert_eq!(c.overlay_corner, 3.0);
+        // the key must be one the overlay can take; places stay on screen
+        c.apply(&json!({"overlayKey": "Ctrl+Nope", "overlayNames": 7,
+            "overlayVoiceX": 4, "overlayVoiceY": -9, "overlayNotifications": false}));
+        assert_eq!(c.overlay_key, "Shift+Backquote");
+        assert_eq!(c.overlay_names, 2.0);
+        assert_eq!((c.overlay_voice_x, c.overlay_voice_y), (1.0, -1.0));
+        assert!(!c.overlay_notifications);
+        c.apply(&json!({"overlayKey": "Ctrl+Shift+KeyO"}));
+        assert_eq!(c.overlay_key, "Ctrl+Shift+KeyO");
     }
 
     #[test]

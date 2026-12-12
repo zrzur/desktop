@@ -5,9 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zrzur overlay</title>
 <!--
-  The game overlay (src/overlay.rs): who is in my call, in a corner over a
-  game. The window is see-through and lets every click through; only the
-  rows are drawn. The app sends what to draw with __zrzurOverlay.draw().
+  The game overlay (src/overlay.rs), laid over the game's whole screen.
+
+  Closed: only the voice box (who is in my call, who speaks) and new
+  messages for a few seconds are drawn; the rest is see-through and every
+  click goes through to the game.
+
+  Open (its key): the screen dims, a bar with the call's controls comes in,
+  the voice box shows each person's volume, the chat shows the conversation
+  of a notification or of the call, and both boxes can be dragged. Esc, the
+  key again or a click on the dimmed screen gives the game back.
+
+  The app sends what to draw with __zrzurOverlay.draw(); what the person
+  does goes back with the overlay_action command. Every text from the page
+  (names, messages) is set as text, never as markup.
 -->
 <style>
 @font-face{font-family:"Plex Latin";font-weight:100 700;font-display:block;src:url("assets/ibm-plex-sans-latin-wght-normal.woff2") format("woff2")}
@@ -15,66 +26,208 @@
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:500;font-display:block;src:url("assets/ibm-plex-sans-arabic-arabic-500-normal.woff2") format("woff2")}
 :root{
   --frame:rgba(13,14,22,.88);
-  --line:rgba(255,255,255,.07);
+  --card:rgba(17,18,28,.94);
+  --card2:rgba(27,29,43,.96);
+  --line:rgba(255,255,255,.08);
   --fg:#F0F1F8;
   --fg2:#B9BDD1;
+  --fg3:#8A8FA8;
+  --accent:#E0195F;
   --speak:#2DC56A;
   --danger:#F0475E;
   --live:#ED2B42;
   --ease:cubic-bezier(.2,.8,.2,1);
+  --pic:32px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{background:transparent;height:100%;overflow:hidden}
-body{display:flex;flex-direction:column;padding:6px;user-select:none;cursor:default;-webkit-font-smoothing:antialiased;font:500 13px/1.25 "Plex Latin","Plex Cyrillic","IBM Plex Sans Arabic","Microsoft YaHei UI",system-ui,sans-serif;color:var(--fg)}
-body.right{align-items:flex-end}
-body.left{align-items:flex-start}
-body.bottom{justify-content:flex-end}
-#people{display:flex;flex-direction:column;gap:6px;max-width:100%}
-body.right #people{align-items:flex-end}
-body.left #people{align-items:flex-start}
+html,body{background:transparent;width:100%;height:100%;overflow:hidden}
+body{position:relative;user-select:none;cursor:default;-webkit-font-smoothing:antialiased;font:500 13px/1.3 "Plex Latin","Plex Cyrillic","IBM Plex Sans Arabic","Microsoft YaHei UI",system-ui,sans-serif;color:var(--fg)}
+body.big{--pic:40px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{display:block}
 
-/* a person: picture, name; the speaking ring follows the voice */
+/* ---- the dimmed screen while open ---- */
+#shade{position:absolute;inset:0;background:rgba(6,7,12,.58);opacity:0;pointer-events:none;transition:opacity .16s ease-out}
+body.open #shade{opacity:1;pointer-events:auto}
+
+/* ---- the bar of the call's controls (open) ---- */
+#bar{position:absolute;top:24px;left:50%;transform:translate(-50%,-12px);display:none;align-items:center;gap:6px;padding:6px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.5);opacity:0;transition:opacity .18s ease-out,transform .22s var(--ease)}
+body.open #bar{display:flex;opacity:1;transform:translate(-50%,0)}
+#brand{display:flex;align-items:center;gap:8px;padding:0 10px 0 8px;font-weight:700;font-size:14px;letter-spacing:.01em}
+#brand i{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(224,25,95,.25)}
+.sep{width:1px;height:26px;background:var(--line);margin:0 2px}
+.ctl{display:flex;align-items:center;gap:7px;height:38px;padding:0 13px 0 11px;border-radius:11px;background:var(--card2);color:var(--fg);font-weight:600;white-space:nowrap;transition:background-color .12s,color .12s}
+.ctl:hover{background:#2E3148}
+.ctl svg{width:18px;height:18px;flex:none}
+.ctl.on{background:rgba(240,71,94,.16);color:#FF8C9C}
+.ctl.on:hover{background:rgba(240,71,94,.24)}
+.ctl.leave{background:var(--danger);color:#fff}
+.ctl.leave:hover{background:#D9324A}
+.ctl:focus-visible,.icon:focus-visible,.toast:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ctl[hidden]{display:none}
+#hint{position:absolute;top:84px;left:50%;transform:translateX(-50%);display:none;padding:5px 11px;border-radius:999px;background:rgba(0,0,0,.45);color:var(--fg2);font-size:12px;white-space:nowrap}
+body.open #hint{display:block}
+
+/* ---- boxes (voice, chat) ---- */
+.box{position:absolute;display:flex;flex-direction:column}
+.head{display:none;align-items:center;gap:8px;height:38px;padding:0 8px 0 12px;border-bottom:1px solid var(--line);cursor:grab;color:var(--fg2);font-weight:700;font-size:12px;letter-spacing:.02em;text-transform:uppercase}
+.head:active{cursor:grabbing}
+.head .grip{width:14px;height:14px;opacity:.55;flex:none}
+.head .title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;text-transform:none;letter-spacing:0;font-size:13px;color:var(--fg)}
+body.open .box.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.5);overflow:hidden}
+body.open .box.card .head{display:flex}
+
+/* voice box */
+#voice{min-width:0;max-width:340px}
+body.open #voice{width:300px;max-height:60vh}
+#people{display:flex;flex-direction:column;gap:6px;padding:0;overflow:auto}
+body.open #people{padding:10px;gap:4px}
+#voice.right #people{align-items:flex-end}
+body.open #voice.right #people{align-items:stretch}
+#noCall{display:none;padding:16px 14px;color:var(--fg3);text-align:center}
+body.open #voice.empty #noCall{display:block}
+
 .row{display:flex;align-items:center;gap:8px;max-width:100%;opacity:.8;transition:opacity .3s ease-out;animation:in .22s var(--ease) both}
+#voice.right .row{flex-direction:row-reverse}
+body.open #voice.right .row{flex-direction:row}
 .row.speaking{opacity:1;transition-duration:.06s}
-.pic{position:relative;flex:none;width:32px;height:32px;border-radius:50%;background:#2B2D42;box-shadow:0 0 0 2px var(--frame);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--fg);transition:box-shadow .12s ease-out}
+body.open .row{opacity:1;flex-wrap:wrap;padding:6px;border-radius:10px}
+body.open .row:hover{background:rgba(255,255,255,.04)}
+.pic{position:relative;flex:none;width:var(--pic);height:var(--pic);border-radius:50%;background:#2B2D42;box-shadow:0 0 0 2px var(--frame);display:flex;align-items:center;justify-content:center;font-size:calc(var(--pic) * .4);font-weight:600;color:var(--fg);transition:box-shadow .12s ease-out}
 .pic img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
 .row.speaking .pic{box-shadow:0 0 0 2px var(--speak),0 0 0 4px rgba(45,197,106,.22)}
-/* the name alone, no box: a soft dark edge keeps it readable over any game */
-.name{min-width:0;max-width:200px;padding:2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 4px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.45)}
+/* closed: the name alone, no box; a soft dark edge keeps it readable */
+.name{min-width:0;max-width:200px;padding:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 4px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.45)}
+body.names-speaking:not(.open) .row:not(.speaking) .name,body.names-never:not(.open) .name{display:none}
+body.open .name{flex:1;max-width:none;text-shadow:none}
 .row.me .name{color:var(--fg2)}
-/* muted, deafened: a small mark on the picture's corner */
 .mark{position:absolute;inset-inline-end:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 2px var(--frame);display:flex;align-items:center;justify-content:center}
 .mark svg{width:10px;height:10px;fill:#fff}
-/* sharing the screen: a red LIVE */
 .share{flex:none;display:flex;align-items:center;gap:4px;padding:2px 7px 2px 6px;border-radius:5px;background:var(--live);color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;box-shadow:0 0 0 2px var(--frame)}
 .share svg{width:12px;height:12px;fill:currentColor}
+/* each person's volume, open only */
+.vol{display:none;align-items:center;gap:8px;width:100%;padding-inline-start:calc(var(--pic) + 8px);color:var(--fg3);font-size:11px}
+body.open .row:not(.me) .vol{display:flex}
+.vol input{flex:1;accent-color:var(--accent);height:4px;cursor:pointer}
+.vol output{width:38px;text-align:end;font-variant-numeric:tabular-nums}
+
+/* chat (open) */
+#chat{display:none;width:380px;height:min(560px,70vh)}
+body.open #chat{display:flex}
+#messages{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:2px;user-select:text;cursor:auto}
+.msg{display:flex;gap:10px;padding:5px 4px;border-radius:8px}
+.msg:hover{background:rgba(255,255,255,.03)}
+.msg .pic{--pic:30px;box-shadow:none}
+.msg .body{min-width:0;flex:1}
+.msg .who{display:flex;align-items:baseline;gap:8px}
+.msg .who b{font-weight:700;color:var(--fg);unicode-bidi:plaintext;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg.me .who b{color:#FF7AA6}
+.msg .who span{color:var(--fg3);font-size:11px;flex:none}
+.msg .text{color:var(--fg2);white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;font-weight:500}
+.msg.cont{padding-top:0}
+.msg.cont .pic{visibility:hidden;height:0}
+.msg.cont .who{display:none}
+#chatEmpty{flex:1;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--fg3)}
+#chat.empty #chatEmpty{display:flex}
+#chat.empty #messages,#chat.empty #compose{display:none}
+#compose{padding:10px;border-top:1px solid var(--line)}
+#compose textarea{display:block;width:100%;min-height:40px;max-height:120px;resize:none;padding:10px 12px;border-radius:10px;border:1px solid transparent;background:var(--card2);color:var(--fg);font:inherit;line-height:1.35;outline:none;unicode-bidi:plaintext}
+#compose textarea:focus{border-color:rgba(224,25,95,.6)}
+#compose textarea::placeholder{color:var(--fg3)}
+#compose .cant{padding:10px 12px;border-radius:10px;background:var(--card2);color:var(--fg3)}
+.icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--fg2);flex:none}
+.icon:hover{background:rgba(255,255,255,.06);color:var(--fg)}
+.icon svg{width:17px;height:17px}
+.icon[hidden]{display:none}
+
+/* ---- new messages ---- */
+#toasts{position:absolute;top:24px;display:flex;flex-direction:column;gap:8px;width:340px;pointer-events:none}
+#toasts.right{right:24px}
+#toasts.left{left:24px}
+body.open #toasts{top:84px}
+body.open #toasts .toast{pointer-events:auto;cursor:pointer}
+.toast{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.45);animation:toast .28s var(--ease) both;text-align:start}
+.toast:hover{background:#1C1E2E}
+.toast .pic{--pic:34px;box-shadow:none}
+.toast .t{min-width:0;flex:1}
+.toast b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.toast p{color:var(--fg2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.toast::before{content:"";flex:none;width:3px;align-self:stretch;border-radius:3px;background:var(--accent)}
 
 @keyframes in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes toast{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){
-  .row{animation:none}
-  .row,.pic{transition:none}
+  .row,.toast{animation:none}
+  .row,.pic,#bar,#shade{transition:none}
 }
 </style>
 </head>
-<body class="left">
+<body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="muted" viewBox="0 0 24 24"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3 3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></symbol>
-  <symbol id="deafened" viewBox="0 0 24 24"><path d="M12 4a7 7 0 0 0-5.48 2.64L5.1 5.22A9 9 0 0 1 21 11v6.17l-2-2V13h-2.17l-2-2H19a7 7 0 0 0-7-7zM2.81 2.81 1.39 4.22l2.08 2.09A8.94 8.94 0 0 0 3 11v7a3 3 0 0 0 3 3h3v-8H5v-2c0-.88.17-1.71.45-2.49l11.98 11.98-.43.43V21h3c.18 0 .35-.02.52-.05l.26.26 1.42-1.42L2.81 2.81z"/></symbol>
-  <symbol id="sharing" viewBox="0 0 24 24"><path d="M20 3H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5v2H7v2h10v-2h-2v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 13H4V5h16v11z"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 24"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3 3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></symbol>
+  <symbol id="i-deafened" viewBox="0 0 24 24"><path d="M12 4a7 7 0 0 0-5.48 2.64L5.1 5.22A9 9 0 0 1 21 11v6.17l-2-2V13h-2.17l-2-2H19a7 7 0 0 0-7-7zM2.81 2.81 1.39 4.22l2.08 2.09A8.94 8.94 0 0 0 3 11v7a3 3 0 0 0 3 3h3v-8H5v-2c0-.88.17-1.71.45-2.49l11.98 11.98-.43.43V21h3c.18 0 .35-.02.52-.05l.26.26 1.42-1.42L2.81 2.81z"/></symbol>
+  <symbol id="i-sharing" viewBox="0 0 24 24"><path d="M20 3H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5v2H7v2h10v-2h-2v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 13H4V5h16v11z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+  <symbol id="i-micOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 9.4V5.5a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M5.5 11a6.5 6.5 0 0 0 10.4 5.2M18.5 11c0 .8-.1 1.5-.4 2.2M12 17.5V21M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-phones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17v-4a8.5 8.5 0 0 1 17 0v4"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.8"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.8"/></symbol>
+  <symbol id="i-phonesOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17v-4a8.5 8.5 0 0 1 13.3-7M20.2 10.4c.2.8.3 1.7.3 2.6v4"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.8"/><path d="M16 16.5v2.2a1.8 1.8 0 0 0 1.8 1.8h.9a1.8 1.8 0 0 0 1.8-1.8V14M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-leave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 13.6c-.5-.9-.3-2 .5-2.6 4.8-3.6 11.8-3.6 16.6 0 .8.6 1 1.7.5 2.6l-.8 1.3a1.6 1.6 0 0 1-2 .6l-2.4-1a1.6 1.6 0 0 1-1-1.6v-1.3a10 10 0 0 0-5.2 0v1.3c0 .7-.4 1.3-1 1.6l-2.4 1a1.6 1.6 0 0 1-2-.6z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5h7v7M20.5 3.5 11 13M18 14v4.5a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6 3.5 12l6 6M4 12h11.5a5 5 0 0 1 5 5v1"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></symbol>
 </svg>
-<div id="people"></div>
+
+<div id="shade"></div>
+
+<div id="bar" role="toolbar">
+  <div id="brand"><i></i>Zrzur</div>
+  <div class="sep"></div>
+  <button class="ctl" id="mute" type="button"><svg><use href="#i-mic"/></svg><span></span></button>
+  <button class="ctl" id="deafen" type="button"><svg><use href="#i-phones"/></svg><span></span></button>
+  <button class="ctl leave" id="leave" type="button"><svg><use href="#i-leave"/></svg><span></span></button>
+  <div class="sep"></div>
+  <button class="ctl" id="openApp" type="button"><svg><use href="#i-open"/></svg><span></span></button>
+  <button class="ctl" id="back" type="button"><svg><use href="#i-back"/></svg><span></span></button>
+</div>
+<div id="hint"></div>
+
+<section id="voice" class="box card">
+  <div class="head" data-drag="voice"><svg class="grip"><use href="#i-grip"/></svg><span class="title" id="voiceTitle"></span></div>
+  <div id="people"></div>
+  <div id="noCall"></div>
+</section>
+
+<section id="chat" class="box card empty">
+  <div class="head" data-drag="chat"><svg class="grip"><use href="#i-grip"/></svg><span class="title" id="chatTitle"></span><button class="icon" id="chatOpen" type="button"><svg><use href="#i-open"/></svg></button></div>
+  <div id="messages" role="log"></div>
+  <div id="chatEmpty"></div>
+  <div id="compose"></div>
+</section>
+
+<div id="toasts"></div>
+
 <script>
 (function () {
   "use strict";
   var body = document.body;
-  var peopleBox = document.getElementById("people");
+  var $ = function (id) { return document.getElementById(id); };
+  var voice = $("voice"), chatBox = $("chat"), peopleBox = $("people"), toastBox = $("toasts");
+  var messagesBox = $("messages"), compose = $("compose");
   var rows = new Map();
+  var state = { open: false, people: [], words: {}, chat: null };
+  var dragging = null;
+
+  function act(action) {
+    var ipc = window.__TAURI_INTERNALS__;
+    if (ipc) ipc.invoke("overlay_action", { action: action }).catch(function () {});
+  }
+  function word(k) { return state.words[k] || ""; }
 
   function icon(name) {
     var ns = "http://www.w3.org/2000/svg";
     var svg = document.createElementNS(ns, "svg");
     var use = document.createElementNS(ns, "use");
-    use.setAttribute("href", "#" + name);
+    use.setAttribute("href", "#i-" + name);
     svg.appendChild(use);
     return svg;
   }
@@ -100,18 +253,33 @@ body.left #people{align-items:flex-start}
     }
   }
 
-  // one row per person, kept while they stay: pictures do not reload
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // ---- the voice box: one row per person, kept while they stay ----
   function row(p) {
     var r = rows.get(p.id);
     if (!r) {
-      var el = document.createElement("div");
-      el.className = "row";
-      var pic = document.createElement("div");
-      pic.className = "pic";
-      var name = document.createElement("div");
-      name.className = "name";
-      el.append(pic, name);
-      r = { el: el, pic: pic, name: name, avatar: null, text: null, marks: null, mark: null, share: null };
+      var e = el("div", "row");
+      var pic = el("div", "pic");
+      var name = el("div", "name");
+      var vol = el("label", "vol");
+      var range = document.createElement("input");
+      range.type = "range"; range.min = "0"; range.max = "200"; range.step = "5";
+      var out = document.createElement("output");
+      vol.append(range, out);
+      e.append(pic, name, vol);
+      r = { el: e, pic: pic, name: name, range: range, out: out, avatar: null, text: null, marks: null, mark: null, share: null, id: p.id };
+      range.addEventListener("input", function () {
+        out.textContent = range.value + "%";
+      });
+      range.addEventListener("change", function () {
+        act({ type: "volume", id: r.id, value: Number(range.value) / 100 });
+      });
       rows.set(p.id, r);
     }
     if (r.avatar !== p.avatar || (!p.avatar && r.text !== p.name)) {
@@ -122,25 +290,30 @@ body.left #people{align-items:flex-start}
     if (r.text !== p.name) {
       r.text = p.name;
       r.name.textContent = p.name;
+      r.range.setAttribute("aria-label", word("overlayVolume") + ": " + p.name);
     }
     var marks = (p.deafened ? "d" : p.muted ? "m" : "") + (p.sharing ? "s" : "");
     if (r.marks !== marks) {
       r.marks = marks;
       if (r.mark) { r.mark.remove(); r.mark = null; }
       if (p.deafened || p.muted) {
-        r.mark = document.createElement("div");
-        r.mark.className = "mark";
+        r.mark = el("div", "mark");
         r.mark.appendChild(icon(p.deafened ? "deafened" : "muted"));
         r.pic.appendChild(r.mark);
       }
       if (r.share) { r.share.remove(); r.share = null; }
       if (p.sharing) {
-        r.share = document.createElement("div");
-        r.share.className = "share";
+        r.share = el("div", "share");
         r.share.appendChild(icon("sharing"));
         r.share.appendChild(document.createTextNode("LIVE"));
-        r.el.appendChild(r.share);
+        r.name.after(r.share);
       }
+    }
+    // the slider follows the app unless the person is moving it
+    if (document.activeElement !== r.range) {
+      var v = Math.round((typeof p.volume === "number" ? p.volume : 1) * 100);
+      r.range.value = String(v);
+      r.out.textContent = v + "%";
     }
     r.el.classList.toggle("speaking", !!p.speaking);
     r.el.classList.toggle("me", !!p.me);
@@ -149,20 +322,209 @@ body.left #people{align-items:flex-start}
 
   function place(box, list, make) {
     for (var i = 0; i < list.length; i++) {
-      var el = make(list[i]);
-      if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+      var e = make(list[i]);
+      if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null);
+    }
+  }
+
+  // ---- where the boxes go: dragged there, or the corner ----
+  function put(box, at, fallback) {
+    var W = innerWidth, H = innerHeight;
+    var r = box.getBoundingClientRect();
+    var x, y;
+    if (at && at[0] >= 0 && at[1] >= 0) {
+      x = at[0] * W; y = at[1] * H;
+    } else {
+      x = fallback.x(r.width); y = fallback.y(r.height);
+    }
+    // whole on screen
+    x = Math.max(8, Math.min(x, W - r.width - 8));
+    y = Math.max(8, Math.min(y, H - r.height - 8));
+    box.style.left = Math.round(x) + "px";
+    box.style.top = Math.round(y) + "px";
+  }
+
+  function layout(s) {
+    var corner = s.corner | 0;
+    var right = corner === 1 || corner === 3;
+    var bottom = corner >= 2;
+    var W = innerWidth, H = innerHeight;
+    voice.classList.toggle("right", right && !(s.voice && s.voice[0] >= 0));
+    if (!dragging || dragging.box !== voice) {
+      put(voice, s.voice, {
+        x: function (w) { return right ? W - w - 16 : 16; },
+        // below the top edge, where games put little; above the taskbar
+        y: function (h) { return bottom ? H - h - 64 : 32; },
+      });
+    }
+    if (!dragging || dragging.box !== chatBox) {
+      put(chatBox, s.chatAt, {
+        x: function (w) { return right ? 24 : W - w - 24; },
+        y: function (h) { return Math.max(110, (H - h) / 2); },
+      });
+    }
+    // open: a box under the bar steps below it (it comes back when closed)
+    if (s.open) {
+      var bar = $("bar").getBoundingClientRect();
+      [voice, chatBox].forEach(function (box) {
+        if (dragging && dragging.box === box) return;
+        var r = box.getBoundingClientRect();
+        var meets = r.left < bar.right && r.right > bar.left && r.top < bar.bottom + 30 && r.bottom > bar.top;
+        if (meets) box.style.top = Math.round(bar.bottom + 40) + "px";
+      });
+    }
+    // new messages on the other side from the voice box
+    var vr = voice.getBoundingClientRect();
+    var voiceRight = vr.left + vr.width / 2 > W / 2;
+    toastBox.className = voiceRight ? "left" : "right";
+  }
+
+  // ---- dragging a box by its head (open only) ----
+  document.addEventListener("pointerdown", function (e) {
+    var head = e.target.closest && e.target.closest("[data-drag]");
+    if (!head || !state.open || e.target.closest("button")) return;
+    var box = head.parentElement;
+    var r = box.getBoundingClientRect();
+    dragging = { box: box, what: head.dataset.drag, dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
+    head.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!dragging || e.pointerId !== dragging.id) return;
+    var box = dragging.box, r = box.getBoundingClientRect();
+    var x = Math.max(8, Math.min(e.clientX - dragging.dx, innerWidth - r.width - 8));
+    var y = Math.max(8, Math.min(e.clientY - dragging.dy, innerHeight - r.height - 8));
+    box.style.left = Math.round(x) + "px";
+    box.style.top = Math.round(y) + "px";
+  });
+  document.addEventListener("pointerup", function (e) {
+    if (!dragging || e.pointerId !== dragging.id) return;
+    var r = dragging.box.getBoundingClientRect();
+    act({ type: "moved", what: dragging.what, x: r.left / innerWidth, y: r.top / innerHeight });
+    dragging = null;
+  });
+
+  // ---- the bar ----
+  function control(id, labelKey, iconName, on) {
+    var b = $(id);
+    b.querySelector("span").textContent = word(labelKey);
+    b.querySelector("use").setAttribute("href", "#i-" + iconName);
+    if (on != null) {
+      b.classList.toggle("on", !!on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+  $("mute").onclick = function () { act({ type: "toggleMute" }); };
+  $("deafen").onclick = function () { act({ type: "toggleDeafen" }); };
+  $("leave").onclick = function () { act({ type: "leave" }); };
+  $("openApp").onclick = function () { act({ type: "openInApp", channel: state.chat ? state.chat.channel : undefined }); };
+  $("back").onclick = function () { act({ type: "close" }); };
+  $("chatOpen").onclick = function () { if (state.chat) act({ type: "openInApp", channel: state.chat.channel }); };
+  $("shade").addEventListener("click", function () { act({ type: "close" }); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && state.open) { e.preventDefault(); act({ type: "close" }); }
+  });
+
+  // ---- new messages ----
+  function drawToasts(list) {
+    var seen = new Set();
+    list.forEach(function (t) { seen.add(String(t.id)); });
+    Array.from(toastBox.children).forEach(function (c) { if (!seen.has(c.dataset.id)) c.remove(); });
+    list.forEach(function (t, i) {
+      var e = toastBox.querySelector('[data-id="' + t.id + '"]');
+      if (!e) {
+        e = el("button", "toast");
+        e.type = "button";
+        e.dataset.id = String(t.id);
+        var pic = el("div", "pic");
+        picture(pic, t.avatar, t.title);
+        var tx = el("div", "t");
+        tx.append(el("b", null, t.title), el("p", null, t.body));
+        e.append(pic, tx);
+        e.addEventListener("click", function () {
+          if (state.open && t.channel) act({ type: "openChat", channel: t.channel });
+        });
+      }
+      if (toastBox.children[i] !== e) toastBox.insertBefore(e, toastBox.children[i] || null);
+    });
+  }
+
+  // ---- the chat ----
+  var chatKey = "";
+  var textarea = null;
+  function drawChat(c) {
+    $("chatTitle").textContent = c ? c.title : word("overlayChat");
+    chatBox.classList.toggle("empty", !c);
+    $("chatEmpty").textContent = word("overlayNoChat");
+    $("chatOpen").hidden = !c;
+    $("chatOpen").setAttribute("aria-label", word("overlayOpenApp"));
+    if (!c) { chatKey = ""; return; }
+    var atEnd = messagesBox.scrollHeight - messagesBox.scrollTop - messagesBox.clientHeight < 40;
+    var key = c.channel + ":" + c.messages.map(function (m) { return m.id + m.text.length; }).join(",");
+    if (key !== chatKey) {
+      var sameChannel = chatKey.split(":")[0] === c.channel;
+      chatKey = key;
+      messagesBox.textContent = "";
+      var last = null;
+      c.messages.forEach(function (m) {
+        var e = el("div", "msg" + (m.me ? " me" : "") + (last === m.author ? " cont" : ""));
+        var pic = el("div", "pic");
+        picture(pic, m.avatar, m.author);
+        var b = el("div", "body");
+        var who = el("div", "who");
+        who.append(el("b", null, m.author), el("span", null, m.time || ""));
+        b.append(who, el("div", "text", m.text));
+        e.append(pic, b);
+        messagesBox.appendChild(e);
+        last = m.author;
+      });
+      if (atEnd || !sameChannel) messagesBox.scrollTop = messagesBox.scrollHeight;
+    }
+    var want = c.canSend ? "write:" + c.channel : "cant";
+    if (compose.dataset.mode !== want) {
+      compose.dataset.mode = want;
+      compose.textContent = "";
+      textarea = null;
+      if (c.canSend) {
+        textarea = document.createElement("textarea");
+        textarea.rows = 1;
+        textarea.maxLength = 2000;
+        textarea.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            var text = textarea.value;
+            if (text.trim() && state.chat) {
+              act({ type: "send", channel: state.chat.channel, text: text });
+              textarea.value = "";
+              textarea.style.height = "";
+            }
+          }
+        });
+        textarea.addEventListener("input", function () {
+          textarea.style.height = "";
+          textarea.style.height = Math.min(textarea.scrollHeight, 120) + "px";
+        });
+        compose.appendChild(textarea);
+      } else {
+        compose.appendChild(el("div", "cant", word("overlayCantSend")));
+      }
+    }
+    if (textarea) {
+      var ph = word("overlayMessage").replace("{name}", c.title);
+      textarea.placeholder = ph;
+      textarea.setAttribute("aria-label", ph);
     }
   }
 
   window.__zrzurOverlay = {
     draw: function (s) {
-      var corner = s.corner | 0;
-      var right = corner === 1 || corner === 3;
+      var wasOpen = state.open;
+      state = s;
       document.documentElement.dir = s.rtl ? "rtl" : "ltr";
-      // the corner is on the screen: the same side in either direction
-      // (in a right-to-left page, flex-start is the right side)
-      var start = s.rtl ? !right : right;
-      body.className = (start ? "right" : "left") + (corner >= 2 ? " bottom" : "");
+      body.classList.toggle("open", !!s.open);
+      body.classList.toggle("big", !!s.bigAvatars);
+      body.classList.toggle("names-speaking", s.names === 1);
+      body.classList.toggle("names-never", s.names === 2);
 
       var people = s.people || [];
       var seen = new Set();
@@ -171,8 +533,29 @@ body.left #people{align-items:flex-start}
       rows.forEach(function (r, id) {
         if (!seen.has(id)) { r.el.remove(); rows.delete(id); }
       });
+      voice.classList.toggle("empty", !s.inCall);
+      $("noCall").textContent = word("overlayNoCall");
+      $("voiceTitle").textContent = word("overlayVoice");
+
+      var me = people.find(function (p) { return p.me; }) || {};
+      control("mute", me.muted ? "overlayUnmute" : "overlayMute", me.muted ? "micOff" : "mic", me.muted);
+      control("deafen", me.deafened ? "overlayUndeafen" : "overlayDeafen", me.deafened ? "phonesOff" : "phones", me.deafened);
+      control("leave", "overlayLeave", "leave");
+      control("openApp", "overlayOpenApp", "open");
+      control("back", "overlayClose", "back");
+      ["mute", "deafen", "leave"].forEach(function (id) { $(id).hidden = !s.inCall; });
+      $("hint").textContent = word("overlayHint");
+
+      drawToasts(s.toasts || []);
+      drawChat(s.open ? s.chat : null);
+      layout(s);
+      if (s.open && !wasOpen) {
+        // the keyboard goes to the chat when there is one to write in
+        setTimeout(function () { if (textarea) textarea.focus(); else $("back").focus(); }, 30);
+      }
     },
   };
+  addEventListener("resize", function () { if (state.words) layout(state); });
 })();
 </script>
 </body>
