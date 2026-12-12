@@ -28,7 +28,7 @@
     },
     {
       "path": ".github/workflows/source-check.yml",
-      "sha256": "a343ae514fdc5badff9e707a7cecb513a88130a827a1e79c9cf4c61ccc21885b",
+      "sha256": "1bce2c3ee8ddc43af177441f054814607ef333fe87b12bc8c025e7f6595d4a7f",
       "bytes": 1109,
       "category": "reviewed-build-and-ci"
     },
@@ -130,8 +130,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "be17dca7a5d8e7e89f5cf86d862033c4e41a5b0318a6c9e1004821ae436d76b1",
-      "bytes": 25651,
+      "sha256": "a89e156cc68463a1ee36ff2393a59f9bd70143adc6032faf021e8ddab14b11c1",
+      "bytes": 26679,
       "category": "public-documentation"
     },
     {
@@ -178,7 +178,7 @@
     },
     {
       "path": "RELEASE.json",
-      "sha256": "2216ef772fe8a52cfbf1a5eafe4d9a6d7c7e6230ee47c05cf16bb6b21a597c9b",
+      "sha256": "3cdc1c7b21277f029a1c79ebfeea3ec9ffad176bccac9afb1428a8efab0d56d6",
       "bytes": 285,
       "category": "product-source-or-build-manifest"
     },
@@ -196,8 +196,8 @@
     },
     {
       "path": "ZRZUR_RELEASE.md",
-      "sha256": "6e7c4142e974e405a4ad57ee6c79b36e2575a65952499145905af3a47426c0a8",
-      "bytes": 1417,
+      "sha256": "5bf61738e01df837158f61daca6a02bd0755f396d9a6ea2cea9ffad1c3d448c6",
+      "bytes": 1957,
       "category": "public-documentation"
     },
     {
@@ -394,7 +394,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "675e1d26aabd891933d767f0c33a4fdb35588ab4b141997c6e8cc203b5286c6a",
+      "sha256": "fd2a4a6acebe06427a97bf82141b5451186f0062b1789bc4fbdd3bc820f00166",
       "bytes": 1764,
       "category": "product-source-or-build-manifest"
     },
@@ -430,13 +430,13 @@
     },
     {
       "path": "src-tauri/Cargo.lock",
-      "sha256": "e3b0ae205abde47bd8dc273c7accac1dab85ad067aaa5f2da2d7c934f92030d1",
+      "sha256": "4e2e39d1f55e773826dc7922d9c7f4096335ffdcc4b1156916d942a152655a66",
       "bytes": 138120,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src-tauri/Cargo.toml",
-      "sha256": "fbacf59f1806f2a194c82eae7091dfacf79935e1b667371ade8a973972eafe84",
+      "sha256": "1764dd85a16cbad3e0c2c9a1f6c0ea839e87b63377c9e72ca1b0863452421aaf",
       "bytes": 3565,
       "category": "product-source-or-build-manifest"
     },
