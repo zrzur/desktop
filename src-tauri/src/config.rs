@@ -279,7 +279,10 @@ mod tests {
         assert_eq!(c.overlay_key, "Shift+Backquote");
         assert_eq!(c.overlay_names, 2.0);
         let voice = &c.overlay_widgets["voice"];
-        assert_eq!((voice["x"].as_f64(), voice["y"].as_f64()), (Some(1.0), Some(-1.0)));
+        assert_eq!(
+            (voice["x"].as_f64(), voice["y"].as_f64()),
+            (Some(1.0), Some(-1.0))
+        );
         assert_eq!(voice["pinned"], json!(false));
         assert!(!c.overlay_widgets.contains_key("evil"));
         assert!(!c.overlay_notifications);
