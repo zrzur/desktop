@@ -5,87 +5,371 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zrzur overlay</title>
 <!--
-  The game overlay (src/overlay.rs): who is in my call, in a corner over a
-  game. The window is see-through and lets every click through; only the
-  rows are drawn. The app sends what to draw with __zrzurOverlay.draw().
+  The game overlay (src/overlay.rs), laid over the game's whole screen.
+
+  It is made of widgets: voice (who is in the call, who speaks),
+  notifications, chat, video (cameras), streams (shared screens) and
+  activity (what you play). Closed, only the pinned ones are drawn, quiet
+  and see-through, and every click goes through to the game. Open (its key),
+  the screen dims, the call's bar comes in at the top, every widget shows
+  with its name, its settings and its pin, and each can be dragged.
+
+  The app sends what to draw with __zrzurOverlay.draw() and stills of
+  cameras and screens with __zrzurOverlay.frames(); what the person does
+  goes back with the overlay_action command. Every text from the page
+  (names, messages) is set as text, never as markup.
 -->
 <style>
 @font-face{font-family:"Plex Latin";font-weight:100 700;font-display:block;src:url("assets/ibm-plex-sans-latin-wght-normal.woff2") format("woff2")}
 @font-face{font-family:"Plex Cyrillic";font-weight:100 700;font-display:block;src:url("assets/ibm-plex-sans-cyrillic-wght-normal.woff2") format("woff2");unicode-range:U+0400-04FF}
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:500;font-display:block;src:url("assets/ibm-plex-sans-arabic-arabic-500-normal.woff2") format("woff2")}
 :root{
-  --frame:rgba(13,14,22,.88);
+  /* dark, quiet, a little see-through: never louder than the game */
+  --surface:rgba(17,18,20,.92);
+  --surface-soft:rgba(17,18,20,.78);
+  --raised:#2B2D31;
+  --raised-hover:#35373C;
   --line:rgba(255,255,255,.07);
-  --fg:#F0F1F8;
-  --fg2:#B9BDD1;
-  --speak:#2DC56A;
-  --danger:#F0475E;
+  --outline:rgba(255,255,255,.32);
+  --fg:#F2F3F5;
+  --fg2:#B5BAC1;
+  --fg3:#949BA4;
+  --green:#23A55A;
+  --red:#F23F42;
+  --hangup:#DA373C;
   --live:#ED2B42;
+  --accent:#E0195F;
   --ease:cubic-bezier(.2,.8,.2,1);
+  --pic:24px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{background:transparent;height:100%;overflow:hidden}
-body{display:flex;flex-direction:column;padding:6px;user-select:none;cursor:default;-webkit-font-smoothing:antialiased;font:500 13px/1.25 "Plex Latin","Plex Cyrillic","IBM Plex Sans Arabic","Microsoft YaHei UI",system-ui,sans-serif;color:var(--fg)}
-body.right{align-items:flex-end}
-body.left{align-items:flex-start}
-body.bottom{justify-content:flex-end}
-#people{display:flex;flex-direction:column;gap:6px;max-width:100%}
-body.right #people{align-items:flex-end}
-body.left #people{align-items:flex-start}
+html,body{background:transparent;width:100%;height:100%;overflow:hidden}
+body{position:relative;user-select:none;cursor:default;-webkit-font-smoothing:antialiased;font:500 13px/1.3 "Plex Latin","Plex Cyrillic","IBM Plex Sans Arabic","Microsoft YaHei UI",system-ui,sans-serif;color:var(--fg)}
+body.big{--pic:32px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{display:block;flex:none}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-/* a person: picture, name; the speaking ring follows the voice */
-.row{display:flex;align-items:center;gap:8px;max-width:100%;opacity:.8;transition:opacity .3s ease-out;animation:in .22s var(--ease) both}
-.row.speaking{opacity:1;transition-duration:.06s}
-.pic{position:relative;flex:none;width:32px;height:32px;border-radius:50%;background:#2B2D42;box-shadow:0 0 0 2px var(--frame);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--fg);transition:box-shadow .12s ease-out}
-.pic img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
-.row.speaking .pic{box-shadow:0 0 0 2px var(--speak),0 0 0 4px rgba(45,197,106,.22)}
-/* the name alone, no box: a soft dark edge keeps it readable over any game */
-.name{min-width:0;max-width:200px;padding:2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 4px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.45)}
-.row.me .name{color:var(--fg2)}
-/* muted, deafened: a small mark on the picture's corner */
-.mark{position:absolute;inset-inline-end:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 2px var(--frame);display:flex;align-items:center;justify-content:center}
-.mark svg{width:10px;height:10px;fill:#fff}
-/* sharing the screen: a red LIVE */
-.share{flex:none;display:flex;align-items:center;gap:4px;padding:2px 7px 2px 6px;border-radius:5px;background:var(--live);color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;box-shadow:0 0 0 2px var(--frame)}
-.share svg{width:12px;height:12px;fill:currentColor}
+/* ---- the dimmed screen while open ---- */
+#shade{position:absolute;inset:0;background:rgba(0,0,0,.42);opacity:0;pointer-events:none;transition:opacity .18s ease-out}
+body.open #shade{opacity:1;pointer-events:auto}
 
-@keyframes in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+/* ---- the call's bar (open) ---- */
+#bar{position:absolute;top:20px;left:50%;transform:translate(-50%,-10px);display:none;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 7px;border-radius:12px;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 28px rgba(0,0,0,.45);opacity:0;transition:opacity .18s ease-out,transform .24s var(--ease)}
+body.open #bar{display:flex;opacity:1;transform:translate(-50%,0)}
+#bar .row{display:flex;align-items:center;gap:6px}
+#bar .group{display:flex;gap:2px;padding:2px;border-radius:9px;background:rgba(255,255,255,.03)}
+.ctl{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:36px;border-radius:8px;background:var(--raised);color:var(--fg2);transition:background-color .12s,color .12s}
+.ctl:hover{background:var(--raised-hover);color:var(--fg)}
+.ctl svg{width:20px;height:20px}
+.ctl.off{background:rgba(242,63,66,.14);color:var(--red)}
+.ctl.off:hover{background:rgba(242,63,66,.22)}
+.ctl.on{background:rgba(35,165,90,.16);color:#4BD27F}
+.ctl.on:hover{background:rgba(35,165,90,.24)}
+.ctl.leave{width:52px;background:var(--hangup);color:#fff}
+.ctl.leave:hover{background:#A12828}
+#status{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:600;color:var(--fg3);white-space:nowrap;max-width:420px}
+#status .ok{display:flex;align-items:center;gap:4px;color:var(--green)}
+#status .ok.wait{color:#F0B232}
+#status .ok svg{width:13px;height:13px}
+#status .where{display:flex;align-items:center;gap:4px;min-width:0}
+#status .where svg{width:12px;height:12px;color:var(--fg3)}
+#status .where span{overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+#status .dot{width:3px;height:3px;border-radius:50%;background:var(--fg3);opacity:.6}
+
+/* tooltips (open only) */
+.tip{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);padding:6px 9px;border-radius:6px;background:#111214;color:var(--fg);font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .1s;box-shadow:0 4px 14px rgba(0,0,0,.4);z-index:30}
+.ctl:hover .tip,.ctl:focus-visible .tip,.wbtn:hover .tip{opacity:1}
+
+/* back to the game (top corner) */
+#exit{position:absolute;top:20px;right:22px;display:none;flex-direction:column;align-items:center;gap:5px}
+body.open #exit{display:flex}
+#exit button{width:40px;height:40px;border-radius:50%;background:var(--surface);border:1px solid var(--line);color:var(--fg2);display:flex;align-items:center;justify-content:center;transition:background-color .12s,color .12s}
+#exit button:hover{background:var(--raised-hover);color:var(--fg)}
+#exit button svg{width:20px;height:20px}
+#exit kbd{padding:2px 6px;border-radius:4px;background:var(--surface);color:var(--fg2);font:700 10px/1.4 inherit;letter-spacing:.04em;text-transform:uppercase}
+
+/* ---- widgets ---- */
+.widget{position:absolute;display:flex;flex-direction:column;gap:6px;padding:5px;border-radius:12px;border:1px dashed transparent;transition:border-color .15s}
+body.open .widget{border-color:var(--outline)}
+body.open .widget.dragging{border-color:var(--fg);border-style:solid}
+.widget.below{flex-direction:column-reverse}
+.widget .body{opacity:var(--op,1);transition:opacity .15s}
+body.open .widget .body{opacity:1}
+body:not(.open) .widget:not(.pinned){display:none}
+body:not(.open) .widget.empty{display:none}
+body.open .widget{cursor:grab}
+body.open .widget.dragging{cursor:grabbing}
+
+/* the name, settings and pin of a widget (open) */
+.wlabel{display:none;align-items:center;gap:4px;align-self:flex-start}
+body.open .wlabel{display:flex}
+.wname{padding:3px 8px;border-radius:999px;background:var(--surface);color:var(--fg);font-size:11px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.wbtn{position:relative;width:22px;height:22px;border-radius:50%;background:var(--surface);color:var(--fg2);display:flex;align-items:center;justify-content:center;transition:background-color .12s,color .12s}
+.wbtn:hover{background:var(--raised-hover);color:var(--fg)}
+.wbtn svg{width:13px;height:13px}
+.wbtn.active{background:var(--accent);color:#fff}
+.wbtn .tip{top:calc(100% + 6px)}
+.empty-note{display:none;align-items:center;justify-content:center;gap:8px;min-width:200px;padding:14px 16px;border-radius:10px;border:1px dashed rgba(255,255,255,.18);background:var(--surface-soft);color:var(--fg3);font-size:12px;font-weight:600}
+.empty-note svg{width:16px;height:16px}
+body.open .widget.empty .empty-note{display:flex}
+.widget.empty .content{display:none}
+
+/* voice */
+#people{display:flex;flex-direction:column;gap:4px}
+.person{display:flex;align-items:center;gap:6px;max-width:260px;animation:in .2s var(--ease) both}
+.pic{position:relative;flex:none;width:var(--pic);height:var(--pic);border-radius:50%;background:#3F4147;display:flex;align-items:center;justify-content:center;font-size:calc(var(--pic) * .42);font-weight:700;color:var(--fg);box-shadow:0 0 0 2px transparent;transition:box-shadow .1s ease-out}
+.pic img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.person.speaking .pic{box-shadow:0 0 0 2px var(--green)}
+.tag{display:flex;align-items:center;gap:5px;min-width:0;height:calc(var(--pic) - 2px);padding:0 8px;border-radius:6px;background:var(--surface-soft);font-size:12px;font-weight:600}
+.person.speaking .tag{color:#fff}
+.tag .nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.tag svg{width:13px;height:13px;color:var(--red)}
+.tag svg.cam{color:var(--fg2)}
+.live{flex:none;padding:1px 5px;border-radius:4px;background:var(--live);color:#fff;font-size:10px;font-weight:800;letter-spacing:.04em}
+body.names-speaking:not(.open) .person:not(.speaking) .tag,body.names-never:not(.open) .tag{display:none}
+body.open .person:not(.me){cursor:pointer}
+body.open .person:not(.me):hover .tag{background:var(--raised)}
+
+/* someone's volume (open, on a click) */
+#volume{position:absolute;z-index:40;display:none;width:230px;padding:12px 14px;border-radius:10px;background:#111214;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#volume.show{display:block}
+#volume .who{font-weight:700;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+#volume label{display:flex;justify-content:space-between;color:var(--fg3);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin-bottom:8px}
+#volume input{width:100%}
+
+/* range sliders */
+input[type=range]{-webkit-appearance:none;appearance:none;height:16px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--accent) var(--fill,50%),#4E5058 var(--fill,50%))}
+[dir=rtl] input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to left,var(--accent) var(--fill,50%),#4E5058 var(--fill,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:18px;margin-top:-6px;border-radius:3px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+
+/* notifications */
+#toasts{display:flex;flex-direction:column;gap:6px}
+.toast{display:flex;gap:10px;align-items:flex-start;width:300px;padding:9px 11px;border-radius:8px;background:var(--surface);box-shadow:0 6px 20px rgba(0,0,0,.35);text-align:start;animation:toast .26s var(--ease) both}
+body.open .toast:hover{background:#1E1F22}
+.toast .pic{--pic:32px}
+.toast .t{min-width:0;flex:1}
+.toast b{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.toast p{color:var(--fg2);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.toast small{display:block;margin-top:4px;color:var(--fg3);font-size:10.5px;font-weight:600}
+
+/* video and streams */
+.tiles{display:flex;flex-direction:column;gap:6px}
+.tile{position:relative;width:var(--tw,176px);aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#1E1F22;box-shadow:0 0 0 2px transparent;transition:box-shadow .1s}
+.size1 .tile{--tw:264px}
+#streams .tile{--tw:208px}
+#streams.size1 .tile{--tw:320px}
+.tile.speaking{box-shadow:0 0 0 2px var(--green)}
+.tile img.frame{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#streams .tile img.frame{object-fit:contain;background:#000}
+.tile .face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.tile .face .pic{--pic:40px}
+.tile .nm{position:absolute;bottom:6px;inset-inline-start:6px;max-width:calc(100% - 12px);display:flex;align-items:center;gap:4px;padding:2px 7px;border-radius:5px;background:rgba(0,0,0,.62);font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.tile .nm svg{width:12px;height:12px}
+.tile .live{position:absolute;top:6px;inset-inline-end:6px}
+.tile .watch{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(78,80,88,.92);color:#fff;font-weight:700;font-size:12.5px;transition:background-color .12s}
+.tile .watch:hover{background:#6D6F78}
+.tile .watch svg{width:15px;height:15px}
+body:not(.open) .tile .watch{display:none}
+
+/* activity */
+.card{display:flex;flex-direction:column;gap:8px;width:260px;padding:10px 12px 12px;border-radius:10px;background:var(--surface)}
+.card .k{font-size:11px;font-weight:700;color:var(--fg2)}
+.card .g{display:flex;align-items:center;gap:10px}
+.card .art{width:44px;height:44px;border-radius:10px;background:#2B2D31;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--fg2)}
+.card .art img{width:100%;height:100%;object-fit:cover}
+.card .art svg{width:24px;height:24px}
+.card .gn{font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.card .time{display:flex;align-items:center;gap:4px;margin-top:2px;color:var(--green);font:700 12px/1 ui-monospace,"Cascadia Mono",Consolas,monospace}
+.card .time svg{width:13px;height:13px}
+.card .text{min-width:0}
+
+/* chat */
+#chat .content{display:flex;flex-direction:column;width:380px;height:min(520px,62vh);border-radius:10px;background:var(--surface);overflow:hidden;cursor:auto}
+#chat .chead{display:flex;align-items:center;gap:8px;height:40px;padding:0 6px 0 12px;border-bottom:1px solid var(--line);font-weight:700}
+#chat .chead span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+#chat .icon{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--fg2)}
+#chat .icon:hover{background:var(--raised-hover);color:var(--fg)}
+#chat .icon svg{width:16px;height:16px}
+#messages{flex:1;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;user-select:text}
+.msg{display:flex;gap:10px;padding:4px 4px;border-radius:6px}
+.msg:hover{background:rgba(255,255,255,.025)}
+.msg .pic{--pic:32px;margin-top:2px}
+.msg .b{min-width:0;flex:1}
+.msg .who{display:flex;align-items:baseline;gap:8px}
+.msg .who b{font-weight:700;unicode-bidi:plaintext;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg.me .who b{color:#FF7AA6}
+.msg .who span{color:var(--fg3);font-size:11px;flex:none}
+.msg .text{color:#DBDEE1;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.msg.cont{padding-top:0}
+.msg.cont .pic{visibility:hidden;height:0}
+.msg.cont .who{display:none}
+#compose{padding:0 10px 10px}
+#compose textarea{display:block;width:100%;min-height:42px;max-height:120px;resize:none;padding:11px 12px;border-radius:8px;border:0;background:#383A40;color:var(--fg);font:inherit;line-height:1.35;outline:none;unicode-bidi:plaintext}
+#compose textarea::placeholder{color:#80848E}
+#compose .cant{padding:11px 12px;border-radius:8px;background:#2B2D31;color:var(--fg3)}
+#messages::-webkit-scrollbar{width:8px}
+#messages::-webkit-scrollbar-thumb{background:#1A1B1E;border-radius:4px}
+
+/* a widget's settings (open) */
+#menu{position:absolute;z-index:50;display:none;width:250px;padding:8px;border-radius:10px;background:#111214;border:1px solid var(--line);box-shadow:0 12px 36px rgba(0,0,0,.55)}
+#menu.show{display:block}
+#menu h4{padding:4px 6px 8px;font-size:12px;font-weight:800;color:var(--fg)}
+.opt{display:flex;flex-direction:column;gap:6px;padding:8px 6px;border-radius:6px}
+.opt>span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--fg3)}
+.seg{display:flex;gap:2px;padding:2px;border-radius:7px;background:#1E1F22}
+.seg button{flex:1;padding:5px 6px;border-radius:5px;color:var(--fg2);font-size:12px;font-weight:600}
+.seg button:hover{color:var(--fg)}
+.seg button.sel{background:var(--raised-hover);color:var(--fg)}
+.check{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 6px;border-radius:6px;font-weight:600;color:var(--fg2);text-align:start;width:100%}
+.check:hover{background:rgba(255,255,255,.04);color:var(--fg)}
+.check i{flex:none;width:32px;height:18px;border-radius:9px;background:#4E5058;position:relative;transition:background-color .15s}
+.check i::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}
+.check.on i{background:var(--green)}
+.check.on i::after{inset-inline-start:16px}
+#menu .sep{height:1px;margin:6px 4px;background:var(--line)}
+#menu .reset{display:block;width:100%;padding:8px 6px;border-radius:6px;text-align:start;font-weight:600;color:var(--fg3)}
+#menu .reset:hover{background:rgba(255,255,255,.04);color:var(--fg)}
+
+@keyframes in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+@keyframes toast{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){
-  .row{animation:none}
-  .row,.pic{transition:none}
+  .person,.toast{animation:none}
+  #bar,#shade,.pic{transition:none}
 }
 </style>
 </head>
-<body class="left">
+<body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="muted" viewBox="0 0 24 24"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3 3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></symbol>
-  <symbol id="deafened" viewBox="0 0 24 24"><path d="M12 4a7 7 0 0 0-5.48 2.64L5.1 5.22A9 9 0 0 1 21 11v6.17l-2-2V13h-2.17l-2-2H19a7 7 0 0 0-7-7zM2.81 2.81 1.39 4.22l2.08 2.09A8.94 8.94 0 0 0 3 11v7a3 3 0 0 0 3 3h3v-8H5v-2c0-.88.17-1.71.45-2.49l11.98 11.98-.43.43V21h3c.18 0 .35-.02.52-.05l.26.26 1.42-1.42L2.81 2.81z"/></symbol>
-  <symbol id="sharing" viewBox="0 0 24 24"><path d="M20 3H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5v2H7v2h10v-2h-2v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 13H4V5h16v11z"/></symbol>
+  <defs>
+  <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+  <symbol id="i-micOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 9.4V5.5a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M5.5 11a6.5 6.5 0 0 0 10.4 5.2M18.5 11c0 .8-.1 1.5-.4 2.2M12 17.5V21M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-phones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17v-4a8.5 8.5 0 0 1 17 0v4"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.8"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.8"/></symbol>
+  <symbol id="i-phonesOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17v-4a8.5 8.5 0 0 1 13.3-7M20.2 10.4c.2.8.3 1.7.3 2.6v4"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.8"/><path d="M16 16.5v2.2a1.8 1.8 0 0 0 1.8 1.8h.9a1.8 1.8 0 0 0 1.8-1.8V14M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/></symbol>
+  <symbol id="i-camOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h6a2.5 2.5 0 0 1 2.5 2.5v4M15.5 15.5A2.5 2.5 0 0 1 13 18H5a2.5 2.5 0 0 1-2.5-2.5v-7c0-1 .6-1.9 1.5-2.3M15.5 10.5l6-3.5v10l-3.2-1.9M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="13" rx="2.5"/><path d="M8 20.5h8M12 16.5v4M9 10.5l3-3 3 3M12 7.5v6"/></symbol>
+  <symbol id="i-screenOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="13" rx="2.5"/><path d="M8 20.5h8M12 16.5v4"/><rect x="9" y="7.5" width="6" height="5" rx="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1-4.4A8.5 8.5 0 1 1 20.5 12z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5h7v7M20.5 3.5 11 13M18 14v4.5a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></symbol>
+  <symbol id="i-leave" viewBox="0 0 24 24" fill="currentColor"><path d="M2.6 13.9c-.6-1-.4-2.3.5-3 5.1-3.9 12.7-3.9 17.8 0 .9.7 1.1 2 .5 3l-.9 1.4c-.5.8-1.5 1.1-2.4.8l-2.6-1c-.8-.3-1.2-1-1.2-1.8v-1.2a11 11 0 0 0-4.6 0v1.2c0 .8-.5 1.5-1.2 1.8l-2.6 1c-.9.3-1.9 0-2.4-.8z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6 3.5 12l6 6M4 12h11.5a5 5 0 0 1 5 5v1"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.5h6M10 3.5v5.2L6.5 13h11L14 8.7V3.5M12 13v7.5"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 24" fill="currentColor"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3 3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></symbol>
+  <symbol id="i-deafened" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4a7 7 0 0 0-5.48 2.64L5.1 5.22A9 9 0 0 1 21 11v6.17l-2-2V13h-2.17l-2-2H19a7 7 0 0 0-7-7zM2.81 2.81 1.39 4.22l2.08 2.09A8.94 8.94 0 0 0 3 11v7a3 3 0 0 0 3 3h3v-8H5v-2c0-.88.17-1.71.45-2.49l11.98 11.98-.43.43V21h3c.18 0 .35-.02.52-.05l.26.26 1.42-1.42L2.81 2.81z"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="15" width="4" height="6" rx="1"/><rect x="10" y="10" width="4" height="11" rx="1"/><rect x="17" y="4" width="4" height="17" rx="1"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24"><path fill="currentColor" d="M11 4.5 6.5 8.5H4a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h2.5l4.5 4a1 1 0 0 0 1.7-.8V5.3a1 1 0 0 0-1.7-.8z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6h9a5.5 5.5 0 0 1 5.4 6.6l-.9 4.4a2.6 2.6 0 0 1-4.5 1.2L14.3 16H9.7l-2.2 2.2A2.6 2.6 0 0 1 3 17l-.9-4.4A5.5 5.5 0 0 1 7.5 6zm8.3 3.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2zm-1.9 2.1a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2zM7.8 9.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z" fill-rule="evenodd"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+  </defs>
 </svg>
-<div id="people"></div>
+
+<div id="shade"></div>
+
+<div id="bar" role="toolbar">
+  <div class="row">
+    <div class="group">
+      <button class="ctl" id="mute" type="button"><svg><use href="#i-mic"/></svg><span class="tip"></span></button>
+      <button class="ctl" id="deafen" type="button"><svg><use href="#i-phones"/></svg><span class="tip"></span></button>
+    </div>
+    <div class="group">
+      <button class="ctl" id="camera" type="button"><svg><use href="#i-camOff"/></svg><span class="tip"></span></button>
+      <button class="ctl" id="share" type="button"><svg><use href="#i-screen"/></svg><span class="tip"></span></button>
+    </div>
+    <div class="group">
+      <button class="ctl" id="chatBtn" type="button"><svg><use href="#i-chat"/></svg><span class="tip"></span></button>
+      <button class="ctl" id="openApp" type="button"><svg><use href="#i-open"/></svg><span class="tip"></span></button>
+    </div>
+    <button class="ctl leave" id="leave" type="button"><svg><use href="#i-leave"/></svg><span class="tip"></span></button>
+  </div>
+  <div id="status">
+    <span class="ok" id="connected"><svg><use href="#i-signal"/></svg><span></span></span>
+    <span class="dot"></span>
+    <span class="where"><svg><use href="#i-speaker"/></svg><span id="where"></span></span>
+  </div>
+</div>
+
+<div id="exit"><button id="back" type="button"><svg><use href="#i-back"/></svg></button><kbd id="exitKey" dir="ltr"></kbd></div>
+
+<section class="widget" id="voice" data-w="voice">
+  <div class="body"><div class="content" id="people"></div><div class="empty-note" id="noCall"></div></div>
+</section>
+<section class="widget" id="notifications" data-w="notifications">
+  <div class="body"><div class="content" id="toasts"></div><div class="empty-note" id="noToasts"><svg><use href="#i-bell"/></svg><span></span></div></div>
+</section>
+<section class="widget" id="video" data-w="video">
+  <div class="body"><div class="content tiles" id="videoTiles"></div><div class="empty-note" id="noVideo"><svg><use href="#i-cam"/></svg><span></span></div></div>
+</section>
+<section class="widget" id="streams" data-w="streams">
+  <div class="body"><div class="content tiles" id="streamTiles"></div><div class="empty-note" id="noStreams"><svg><use href="#i-screen"/></svg><span></span></div></div>
+</section>
+<section class="widget" id="activity" data-w="activity">
+  <div class="body">
+    <div class="content card">
+      <div class="k" id="playingLabel"></div>
+      <div class="g"><div class="art" id="art"></div><div class="text"><div class="gn" id="game"></div><div class="time"><svg><use href="#i-pad"/></svg><span id="elapsed"></span></div></div></div>
+    </div>
+    <div class="empty-note" id="noGame"><svg><use href="#i-pad"/></svg><span></span></div>
+  </div>
+</section>
+<section class="widget" id="chat" data-w="chat">
+  <div class="body">
+    <div class="content">
+      <div class="chead"><span id="chatTitle"></span><button class="icon" id="chatOpen" type="button"><svg><use href="#i-open"/></svg></button></div>
+      <div id="messages" role="log"></div>
+      <div id="compose"></div>
+    </div>
+    <div class="empty-note" id="noChat"><svg><use href="#i-chat"/></svg><span></span></div>
+  </div>
+</section>
+
+<div id="volume"><div class="who"></div><label><span></span><output></output></label><input type="range" min="0" max="200" step="5"></div>
+<div id="menu"></div>
+
 <script>
 (function () {
   "use strict";
   var body = document.body;
-  var peopleBox = document.getElementById("people");
+  var $ = function (id) { return document.getElementById(id); };
+  var NAMES = { voice: "overlayVoice", notifications: "overlayNotifications", chat: "overlayChat", video: "overlayVideo", streams: "overlayStreams", activity: "overlayActivity" };
+  var widgets = {};
+  Array.prototype.forEach.call(document.querySelectorAll(".widget"), function (e) { widgets[e.dataset.w] = e; });
+  var state = { open: false, people: [], words: {}, widgets: {}, tiles: [] };
   var rows = new Map();
+  var tilesById = new Map();
+  var dragging = null;
+  var moved = false;
+  var chatShown = false;
 
-  function icon(name) {
+  function act(action) {
+    var ipc = window.__TAURI_INTERNALS__;
+    if (ipc) ipc.invoke("overlay_action", { action: action }).catch(function () {});
+  }
+  function word(k) { return (state.words && state.words[k]) || ""; }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function icon(name, cls) {
     var ns = "http://www.w3.org/2000/svg";
     var svg = document.createElementNS(ns, "svg");
+    if (cls) svg.setAttribute("class", cls);
     var use = document.createElementNS(ns, "use");
-    use.setAttribute("href", "#" + name);
+    use.setAttribute("href", "#i-" + name);
     svg.appendChild(use);
     return svg;
   }
-
-  // the first letter or digit ("@Steve" gives "S")
+  function setIcon(button, name) { button.querySelector("use").setAttribute("href", "#i-" + name); }
   function initial(name) {
     var first = Array.from(name || "").find(function (c) { return /[\p{L}\p{N}]/u.test(c); });
     return (first || "?").toUpperCase();
   }
-
-  // a round picture, or the first letter of the name
   function picture(box, src, name) {
     box.textContent = "";
     if (src) {
@@ -99,80 +383,619 @@ body.left #people{align-items:flex-start}
       box.textContent = initial(name);
     }
   }
+  function fill(range) {
+    var share = (Number(range.value) - Number(range.min)) / (Number(range.max) - Number(range.min));
+    range.style.setProperty("--fill", share * 100 + "%");
+  }
 
-  // one row per person, kept while they stay: pictures do not reload
-  function row(p) {
+  // ---- widget labels: name, settings, pin ----
+  Object.keys(widgets).forEach(function (name) {
+    var w = widgets[name];
+    var label = el("div", "wlabel");
+    var title = el("span", "wname");
+    var gear = el("button", "wbtn");
+    gear.type = "button";
+    gear.dataset.role = "gear";
+    gear.appendChild(icon("gear"));
+    gear.appendChild(el("span", "tip"));
+    gear.addEventListener("click", function (e) { e.stopPropagation(); openMenu(name, gear); });
+    label.append(title, gear);
+    if (name !== "chat") {
+      var pin = el("button", "wbtn");
+      pin.type = "button";
+      pin.dataset.role = "pin";
+      pin.appendChild(icon("pin"));
+      pin.appendChild(el("span", "tip"));
+      pin.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var now = state.widgets[name] || {};
+        act({ type: "widget", what: name, pinned: !now.pinned });
+      });
+      label.appendChild(pin);
+    }
+    w.insertBefore(label, w.firstChild);
+  });
+
+  function drawLabels() {
+    Object.keys(widgets).forEach(function (name) {
+      var w = widgets[name];
+      var conf = state.widgets[name] || {};
+      w.querySelector(".wname").textContent = word(NAMES[name]);
+      var gear = w.querySelector('[data-role="gear"]');
+      gear.setAttribute("aria-label", word("overlaySettings"));
+      gear.querySelector(".tip").textContent = word("overlaySettings");
+      var pin = w.querySelector('[data-role="pin"]');
+      if (pin) {
+        var t = conf.pinned ? word("overlayUnpin") : word("overlayPin");
+        pin.classList.toggle("active", !!conf.pinned);
+        pin.setAttribute("aria-pressed", conf.pinned ? "true" : "false");
+        pin.setAttribute("aria-label", t);
+        pin.querySelector(".tip").textContent = t;
+      }
+      w.classList.toggle("pinned", !!conf.pinned);
+      w.classList.toggle("size1", conf.size === 1);
+      w.querySelector(".body").style.setProperty("--op", conf.opacity == null ? 1 : conf.opacity);
+    });
+  }
+
+  // ---- voice ----
+  function personRow(p) {
     var r = rows.get(p.id);
     if (!r) {
-      var el = document.createElement("div");
-      el.className = "row";
-      var pic = document.createElement("div");
-      pic.className = "pic";
-      var name = document.createElement("div");
-      name.className = "name";
-      el.append(pic, name);
-      r = { el: el, pic: pic, name: name, avatar: null, text: null, marks: null, mark: null, share: null };
+      var e = el("div", "person");
+      var pic = el("div", "pic");
+      var tag = el("div", "tag");
+      var nm = el("span", "nm");
+      tag.appendChild(nm);
+      e.append(pic, tag);
+      r = { el: e, pic: pic, tag: tag, nm: nm, id: p.id, avatar: null, text: null, marks: null };
+      e.addEventListener("click", function (ev) {
+        if (!state.open || r.me || moved) return;
+        ev.stopPropagation();
+        openVolume(r, e);
+      });
       rows.set(p.id, r);
     }
+    r.me = !!p.me;
+    r.person = p;
     if (r.avatar !== p.avatar || (!p.avatar && r.text !== p.name)) {
       r.avatar = p.avatar;
       picture(r.pic, p.avatar, p.name);
-      r.marks = null;
     }
-    if (r.text !== p.name) {
-      r.text = p.name;
-      r.name.textContent = p.name;
-    }
-    var marks = (p.deafened ? "d" : p.muted ? "m" : "") + (p.sharing ? "s" : "");
+    if (r.text !== p.name) { r.text = p.name; r.nm.textContent = p.name; }
+    var marks = [p.deafened ? "d" : p.muted ? "m" : "", p.camera ? "c" : "", p.sharing ? "s" : "", word("overlayLive")].join("");
     if (r.marks !== marks) {
       r.marks = marks;
-      if (r.mark) { r.mark.remove(); r.mark = null; }
-      if (p.deafened || p.muted) {
-        r.mark = document.createElement("div");
-        r.mark.className = "mark";
-        r.mark.appendChild(icon(p.deafened ? "deafened" : "muted"));
-        r.pic.appendChild(r.mark);
-      }
-      if (r.share) { r.share.remove(); r.share = null; }
-      if (p.sharing) {
-        r.share = document.createElement("div");
-        r.share.className = "share";
-        r.share.appendChild(icon("sharing"));
-        r.share.appendChild(document.createTextNode("LIVE"));
-        r.el.appendChild(r.share);
-      }
+      Array.from(r.tag.children).forEach(function (c) { if (c !== r.nm) c.remove(); });
+      if (p.camera) r.tag.appendChild(icon("cam", "cam"));
+      if (p.deafened) r.tag.appendChild(icon("deafened"));
+      else if (p.muted) r.tag.appendChild(icon("muted"));
+      if (p.sharing) r.tag.appendChild(el("span", "live", word("overlayLive") || "LIVE"));
     }
     r.el.classList.toggle("speaking", !!p.speaking);
     r.el.classList.toggle("me", !!p.me);
     return r.el;
   }
-
   function place(box, list, make) {
     for (var i = 0; i < list.length; i++) {
-      var el = make(list[i]);
-      if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+      var e = make(list[i]);
+      if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null);
     }
   }
 
-  window.__zrzurOverlay = {
-    draw: function (s) {
-      var corner = s.corner | 0;
-      var right = corner === 1 || corner === 3;
-      document.documentElement.dir = s.rtl ? "rtl" : "ltr";
-      // the corner is on the screen: the same side in either direction
-      // (in a right-to-left page, flex-start is the right side)
-      var start = s.rtl ? !right : right;
-      body.className = (start ? "right" : "left") + (corner >= 2 ? " bottom" : "");
+  // someone's volume
+  var vol = $("volume"), volRange = vol.querySelector("input"), volOut = vol.querySelector("output"), volFor = null;
+  function openVolume(r, anchor) {
+    closePops();
+    volFor = r;
+    vol.querySelector(".who").textContent = r.person.name;
+    vol.querySelector("label span").textContent = word("overlayVolume");
+    var v = Math.round((typeof r.person.volume === "number" ? r.person.volume : 1) * 100);
+    volRange.value = String(Math.min(200, v));
+    volOut.textContent = volRange.value + "%";
+    volRange.setAttribute("aria-label", word("overlayVolume") + ": " + r.person.name);
+    fill(volRange);
+    vol.classList.add("show");
+    popAt(vol, anchor);
+    volRange.focus();
+  }
+  volRange.addEventListener("input", function () { volOut.textContent = volRange.value + "%"; fill(volRange); });
+  volRange.addEventListener("change", function () {
+    if (volFor) act({ type: "volume", id: volFor.id, value: Number(volRange.value) / 100 });
+  });
 
-      var people = s.people || [];
-      var seen = new Set();
-      people.forEach(function (p) { seen.add(p.id); });
-      place(peopleBox, people, row);
-      rows.forEach(function (r, id) {
-        if (!seen.has(id)) { r.el.remove(); rows.delete(id); }
+  // a small card next to what opened it, whole on screen
+  function popAt(pop, anchor) {
+    var a = anchor.getBoundingClientRect();
+    var p = pop.getBoundingClientRect();
+    var x = a.right + 8;
+    if (x + p.width > innerWidth - 8) x = a.left - p.width - 8;
+    var y = a.top;
+    x = Math.max(8, Math.min(x, innerWidth - p.width - 8));
+    y = Math.max(8, Math.min(y, innerHeight - p.height - 8));
+    pop.style.left = Math.round(x) + "px";
+    pop.style.top = Math.round(y) + "px";
+  }
+  function closePops() {
+    vol.classList.remove("show");
+    volFor = null;
+    menu.classList.remove("show");
+    menuFor = null;
+  }
+
+  // ---- a widget's settings ----
+  var menu = $("menu"), menuFor = null;
+  function seg(options, value, onPick) {
+    var s = el("div", "seg");
+    options.forEach(function (o) {
+      var b = el("button", o[0] === value ? "sel" : "", o[1]);
+      b.type = "button";
+      b.setAttribute("aria-pressed", o[0] === value ? "true" : "false");
+      b.addEventListener("click", function () { onPick(o[0]); });
+      s.appendChild(b);
+    });
+    return s;
+  }
+  function check(text, on, onFlip) {
+    var b = el("button", "check" + (on ? " on" : ""));
+    b.type = "button";
+    b.setAttribute("role", "switch");
+    b.setAttribute("aria-checked", on ? "true" : "false");
+    b.append(el("span", null, text), el("i"));
+    b.addEventListener("click", function () { onFlip(!on); });
+    return b;
+  }
+  function opt(title, control) {
+    var o = el("div", "opt");
+    o.append(el("span", null, title), control);
+    return o;
+  }
+  function openMenu(name, anchor) {
+    if (menuFor === name) { closePops(); return; }
+    closePops();
+    menuFor = name;
+    drawMenu();
+    menu.classList.add("show");
+    popAt(menu, anchor);
+  }
+  function drawMenu() {
+    var name = menuFor;
+    if (!name) return;
+    var conf = state.widgets[name] || {};
+    menu.textContent = "";
+    menu.appendChild(el("h4", null, word(NAMES[name])));
+    if (name === "voice") {
+      menu.appendChild(opt(word("overlayNames"), seg([[0, word("overlayNamesAlways")], [1, word("overlayNamesSpeaking")], [2, word("overlayNamesNever")]], state.names | 0, function (v) {
+        act({ type: "setting", key: "overlayNames", value: v });
+      })));
+      menu.appendChild(check(word("overlaySpeakingOnly"), !!state.speakingOnly, function (v) { act({ type: "setting", key: "overlaySpeakingOnly", value: v }); }));
+      menu.appendChild(check(word("overlayBigAvatars"), !!state.bigAvatars, function (v) { act({ type: "setting", key: "overlayBigAvatars", value: v }); }));
+    }
+    if (name === "notifications") {
+      menu.appendChild(check(word("overlayShowMessages"), state.notifications !== false, function (v) { act({ type: "setting", key: "overlayNotifications", value: v }); }));
+    }
+    if (name === "video" || name === "streams") {
+      menu.appendChild(opt(word("overlaySize"), seg([[0, word("overlaySmall")], [1, word("overlayLarge")]], conf.size | 0, function (v) {
+        act({ type: "widget", what: name, size: v });
+      })));
+    }
+    if (name !== "chat") {
+      var range = document.createElement("input");
+      range.type = "range"; range.min = "20"; range.max = "100"; range.step = "5";
+      range.value = String(Math.round((conf.opacity == null ? 1 : conf.opacity) * 100));
+      range.setAttribute("aria-label", word("overlayOpacity"));
+      fill(range);
+      range.addEventListener("input", function () { fill(range); });
+      range.addEventListener("change", function () { act({ type: "widget", what: name, opacity: Number(range.value) / 100 }); });
+      menu.appendChild(opt(word("overlayOpacity"), range));
+    }
+    menu.appendChild(el("div", "sep"));
+    var reset = el("button", "reset", word("overlayResetLayout"));
+    reset.type = "button";
+    reset.addEventListener("click", function () { closePops(); act({ type: "resetLayout" }); });
+    menu.appendChild(reset);
+  }
+
+  // ---- notifications ----
+  function drawToasts(list) {
+    var box = $("toasts");
+    var seen = new Set(list.map(function (t) { return String(t.id); }));
+    Array.from(box.children).forEach(function (c) { if (!seen.has(c.dataset.id)) c.remove(); });
+    list.forEach(function (t, i) {
+      var e = box.querySelector('[data-id="' + t.id + '"]');
+      if (!e) {
+        e = el("button", "toast");
+        e.type = "button";
+        e.dataset.id = String(t.id);
+        var pic = el("div", "pic");
+        picture(pic, t.avatar, t.title);
+        var tx = el("div", "t");
+        tx.append(el("b", null, t.title), el("p", null, t.body), el("small"));
+        e.append(pic, tx);
+        e.addEventListener("click", function (ev) {
+          if (!state.open || !t.channel || moved) return;
+          ev.stopPropagation();
+          chatShown = true;
+          act({ type: "openChat", channel: t.channel });
+          draw(state);
+        });
+      }
+      e.querySelector("small").textContent = t.channel ? word("overlayReply") : "";
+      if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null);
+    });
+  }
+
+  // ---- video and streams ----
+  function tileEl(t) {
+    var r = tilesById.get(t.id);
+    if (!r) {
+      var e = el("div", "tile");
+      var face = el("div", "face");
+      var pic = el("div", "pic");
+      face.appendChild(pic);
+      var img = document.createElement("img");
+      img.className = "frame";
+      img.alt = "";
+      img.hidden = true;
+      var nm = el("div", "nm");
+      e.append(face, img, nm);
+      r = { el: e, pic: pic, img: img, nm: nm, extra: [], key: "" };
+      tilesById.set(t.id, r);
+    }
+    var person = (state.people || []).find(function (p) { return p.id === t.person; }) || {};
+    var key = [t.name, t.watching, t.kind, t.me, person.avatar, word("overlayWatch"), word("overlayLive")].join("|");
+    if (r.key !== key) {
+      r.key = key;
+      picture(r.pic, person.avatar, t.name);
+      r.nm.textContent = "";
+      if (t.kind === "screen") r.nm.appendChild(icon("screen"));
+      r.nm.appendChild(document.createTextNode(t.name));
+      r.extra.forEach(function (x) { x.remove(); });
+      r.extra = [];
+      if (t.kind === "screen") {
+        var live = el("span", "live", word("overlayLive") || "LIVE");
+        r.extra.push(live);
+        r.el.appendChild(live);
+        if (!t.watching && !t.me) {
+          var watch = el("button", "watch");
+          watch.type = "button";
+          watch.append(el("span", null, word("overlayWatch")), icon("eye"));
+          watch.title = word("overlayWatchStream");
+          watch.addEventListener("click", function (ev) { ev.stopPropagation(); act({ type: "watch", id: t.id }); });
+          r.el.appendChild(watch);
+          r.extra.push(watch);
+        }
+      }
+      if (!t.watching && !t.me) { r.img.hidden = true; r.img.removeAttribute("src"); }
+      // a screen not watched yet shows only its Watch button
+      r.pic.parentElement.hidden = t.kind === "screen" && !t.watching && !t.me;
+    }
+    r.el.classList.toggle("speaking", t.kind === "camera" && !!person.speaking);
+    return r.el;
+  }
+  function drawTiles(kind, box) {
+    var list = (state.tiles || []).filter(function (t) { return t.kind === kind; });
+    var keep = new Set(list.map(function (t) { return t.id; }));
+    tilesById.forEach(function (r, id) {
+      if (!keep.has(id) && r.el.parentNode === box) { r.el.remove(); tilesById.delete(id); }
+    });
+    place(box, list, tileEl);
+    return list.length;
+  }
+  function frames(map) {
+    Object.keys(map || {}).forEach(function (id) {
+      var r = tilesById.get(id);
+      var data = map[id];
+      if (!r || typeof data !== "string" || data.indexOf("data:image/jpeg;base64,") !== 0) return;
+      r.img.src = data;
+      r.img.hidden = false;
+    });
+  }
+
+  // ---- activity ----
+  var clock = null;
+  function drawActivity(p) {
+    $("playingLabel").textContent = word("overlayPlaying");
+    var art = $("art");
+    var key = p ? p.picture + "|" + p.name : "";
+    if (art.dataset.key !== key) {
+      art.dataset.key = key;
+      art.textContent = "";
+      if (p && p.picture) {
+        var img = document.createElement("img");
+        img.alt = "";
+        img.referrerPolicy = "no-referrer";
+        img.onerror = function () { art.textContent = ""; art.appendChild(icon("pad")); };
+        img.src = p.picture;
+        art.appendChild(img);
+      } else {
+        art.appendChild(icon("pad"));
+      }
+    }
+    $("game").textContent = p ? p.name : "";
+    var timed = !!(p && p.since);
+    $("elapsed").parentElement.hidden = !timed;
+    if (timed && !clock) clock = setInterval(tick, 1000);
+    if (!timed && clock) { clearInterval(clock); clock = null; }
+    tick();
+  }
+  function tick() {
+    var p = state.playing;
+    if (!p || !p.since) return;
+    var s = Math.max(0, Math.floor((Date.now() - p.since) / 1000));
+    var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
+    var two = function (n) { return (n < 10 ? "0" : "") + n; };
+    $("elapsed").textContent = (h ? h + ":" + two(m) : two(m)) + ":" + two(sec);
+  }
+
+  // ---- the chat ----
+  var chatKey = "", textarea = null, messagesBox = $("messages"), compose = $("compose");
+  function drawChat(c) {
+    $("chatTitle").textContent = c ? c.title : "";
+    $("chatOpen").setAttribute("aria-label", word("overlayOpenApp"));
+    $("chatOpen").title = word("overlayOpenApp");
+    if (!c) { chatKey = ""; return; }
+    var atEnd = messagesBox.scrollHeight - messagesBox.scrollTop - messagesBox.clientHeight < 40;
+    var key = c.channel + ":" + c.messages.map(function (m) { return m.id + ":" + m.text.length; }).join(",");
+    if (key !== chatKey) {
+      var same = chatKey.split(":")[0] === c.channel;
+      chatKey = key;
+      messagesBox.textContent = "";
+      var last = null;
+      c.messages.forEach(function (m) {
+        var e = el("div", "msg" + (m.me ? " me" : "") + (last === m.author ? " cont" : ""));
+        var pic = el("div", "pic");
+        picture(pic, m.avatar, m.author);
+        var b = el("div", "b");
+        var who = el("div", "who");
+        who.append(el("b", null, m.author), el("span", null, m.time || ""));
+        b.append(who, el("div", "text", m.text));
+        e.append(pic, b);
+        messagesBox.appendChild(e);
+        last = m.author;
       });
-    },
-  };
+      if (atEnd || !same) messagesBox.scrollTop = messagesBox.scrollHeight;
+    }
+    var want = c.canSend ? "write:" + c.channel : "cant";
+    if (compose.dataset.mode !== want) {
+      compose.dataset.mode = want;
+      compose.textContent = "";
+      textarea = null;
+      if (c.canSend) {
+        textarea = document.createElement("textarea");
+        textarea.rows = 1;
+        textarea.maxLength = 2000;
+        textarea.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            var text = textarea.value;
+            if (text.trim() && state.chat) {
+              act({ type: "send", channel: state.chat.channel, text: text });
+              textarea.value = "";
+              textarea.style.height = "";
+            }
+          }
+        });
+        textarea.addEventListener("input", function () {
+          textarea.style.height = "";
+          textarea.style.height = Math.min(textarea.scrollHeight, 120) + "px";
+        });
+        compose.appendChild(textarea);
+      } else {
+        compose.appendChild(el("div", "cant", word("overlayCantSend")));
+      }
+    }
+    if (textarea) {
+      var ph = word("overlayMessage").replace("{name}", c.title);
+      textarea.placeholder = ph;
+      textarea.setAttribute("aria-label", ph);
+    }
+  }
+
+  // ---- where the widgets go: dragged there, or their own place ----
+  function put(name, fallback) {
+    var w = widgets[name];
+    if (dragging && dragging.started && dragging.w === w) return null;
+    var r = w.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    var conf = state.widgets[name] || {};
+    var W = innerWidth, H = innerHeight;
+    var x, y;
+    if (conf.x >= 0 && conf.y >= 0) { x = conf.x * W; y = conf.y * H; }
+    else {
+      x = fallback.x(r.width, W);
+      y = fallback.y(r.height, H);
+      // open, a widget in its own place steps below the bar and the way back
+      if (state.open) {
+        ["bar", "exit"].forEach(function (id) {
+          var b = $(id).getBoundingClientRect();
+          if (b.width && x < b.right + 8 && x + r.width > b.left - 8 && y < b.bottom + 8 && y + r.height > b.top - 8) y = b.bottom + 12;
+        });
+      }
+    }
+    x = Math.max(4, Math.min(x, W - r.width - 4));
+    y = Math.max(4, Math.min(y, H - r.height - 4));
+    w.style.left = Math.round(x) + "px";
+    w.style.top = Math.round(y) + "px";
+    // the name goes on the side towards the middle of the screen
+    w.classList.toggle("below", y + r.height / 2 < H / 2);
+    return w.getBoundingClientRect();
+  }
+  function layout() {
+    var corner = state.corner | 0;
+    var right = corner === 1 || corner === 3, bottom = corner >= 2;
+    var vr = put("voice", {
+      x: function (w, W) { return right ? W - w - 12 : 12; },
+      y: function (h, H) { return bottom ? H - h - 60 : 12; },
+    });
+    put("notifications", {
+      x: function (w, W) { return right ? W - w - 12 : 12; },
+      y: function (h, H) {
+        if (!vr) return bottom ? H - h - 60 : 12;
+        return bottom ? vr.top - h - 6 : vr.bottom + 6;
+      },
+    });
+    put("video", {
+      x: function (w, W) { return right ? W - w - 12 : 12; },
+      y: function (h, H) { return bottom ? 100 : H - h - 12; },
+    });
+    put("streams", {
+      x: function (w, W) { return right ? 12 : W - w - 12; },
+      y: function (h, H) { return H - h - 12; },
+    });
+    put("activity", {
+      x: function (w, W) { return right ? 12 : W - w - 12; },
+      y: function (h, H) { return Math.max(100, H * 0.42 - h / 2); },
+    });
+    put("chat", {
+      x: function (w, W) { return Math.round(W / 2 - w / 2); },
+      y: function (h, H) { return Math.max(110, (H - h) / 2); },
+    });
+  }
+
+  // ---- dragging (open): from anywhere on a widget but its controls ----
+  document.addEventListener("pointerdown", function (e) {
+    if (!state.open) return;
+    if (!e.target.closest("#menu") && !e.target.closest("#volume")) {
+      if (!e.target.closest(".wbtn") && !e.target.closest(".person")) closePops();
+    }
+    var w = e.target.closest && e.target.closest(".widget");
+    if (!w || e.button !== 0) return;
+    if (e.target.closest("button,input,textarea,#messages,#compose")) return;
+    var r = w.getBoundingClientRect();
+    dragging = { w: w, dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, id: e.pointerId, started: false };
+    moved = false;
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!dragging || e.pointerId !== dragging.id) return;
+    if (!dragging.started) {
+      if (Math.abs(e.clientX - dragging.x0) + Math.abs(e.clientY - dragging.y0) < 5) return;
+      dragging.started = true;
+      moved = true;
+      closePops();
+      dragging.w.classList.add("dragging");
+      try { dragging.w.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    var w = dragging.w, r = w.getBoundingClientRect();
+    var x = Math.max(4, Math.min(e.clientX - dragging.dx, innerWidth - r.width - 4));
+    var y = Math.max(4, Math.min(e.clientY - dragging.dy, innerHeight - r.height - 4));
+    w.style.left = Math.round(x) + "px";
+    w.style.top = Math.round(y) + "px";
+  });
+  function endDrag(e) {
+    if (!dragging || e.pointerId !== dragging.id) return;
+    var d = dragging;
+    dragging = null;
+    if (!d.started) return;
+    d.w.classList.remove("dragging");
+    var r = d.w.getBoundingClientRect();
+    act({ type: "moved", what: d.w.dataset.w, x: r.left / innerWidth, y: r.top / innerHeight });
+    setTimeout(function () { moved = false; }, 0);
+  }
+  document.addEventListener("pointerup", endDrag);
+  document.addEventListener("pointercancel", endDrag);
+
+  // ---- the bar ----
+  function control(id, tipKey, iconName, cls) {
+    var b = $(id);
+    setIcon(b, iconName);
+    b.classList.remove("on", "off");
+    if (cls) b.classList.add(cls);
+    var t = word(tipKey);
+    b.querySelector(".tip").textContent = t;
+    b.setAttribute("aria-label", t);
+    if (cls != null) b.setAttribute("aria-pressed", cls ? "true" : "false");
+  }
+  $("mute").onclick = function () { act({ type: "toggleMute" }); };
+  $("deafen").onclick = function () { act({ type: "toggleDeafen" }); };
+  $("camera").onclick = function () { act({ type: "toggleCamera" }); };
+  $("share").onclick = function () { act({ type: "toggleShare" }); };
+  $("leave").onclick = function () { act({ type: "leave" }); };
+  $("chatBtn").onclick = function () { chatShown = !chatShown; draw(state); };
+  $("openApp").onclick = function () { act({ type: "openInApp", channel: state.chat && chatShown ? state.chat.channel : undefined }); };
+  $("back").onclick = function () { act({ type: "close" }); };
+  $("chatOpen").onclick = function () { if (state.chat) act({ type: "openInApp", channel: state.chat.channel }); };
+  $("shade").addEventListener("click", function () { act({ type: "close" }); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !state.open) return;
+    e.preventDefault();
+    if (vol.classList.contains("show") || menu.classList.contains("show")) closePops();
+    else act({ type: "close" });
+  });
+
+  function draw(s) {
+    var wasOpen = state.open;
+    state = s;
+    document.documentElement.dir = s.rtl ? "rtl" : "ltr";
+    body.classList.toggle("open", !!s.open);
+    body.classList.toggle("big", !!s.bigAvatars);
+    body.classList.toggle("names-speaking", s.names === 1);
+    body.classList.toggle("names-never", s.names === 2);
+    if (!s.open) { closePops(); chatShown = false; }
+
+    drawLabels();
+
+    // voice
+    var people = s.people || [];
+    var cams = (s.tiles || []).filter(function (t) { return t.kind === "camera"; });
+    people.forEach(function (p) { p.camera = cams.some(function (t) { return t.person === p.id; }); });
+    var seen = new Set(people.map(function (p) { return p.id; }));
+    place($("people"), people, personRow);
+    rows.forEach(function (r, id) { if (!seen.has(id)) { r.el.remove(); rows.delete(id); } });
+    widgets.voice.classList.toggle("empty", !people.length);
+    $("noCall").textContent = word("overlayNoCall");
+
+    // the bar
+    var me = people.find(function (p) { return p.me; }) || {};
+    control("mute", me.muted ? "overlayUnmute" : "overlayMute", me.muted ? "micOff" : "mic", me.muted ? "off" : "");
+    control("deafen", me.deafened ? "overlayUndeafen" : "overlayDeafen", me.deafened ? "phonesOff" : "phones", me.deafened ? "off" : "");
+    control("camera", s.camera ? "overlayCameraOff" : "overlayCamera", s.camera ? "cam" : "camOff", s.camera ? "on" : "");
+    control("share", s.sharing ? "overlayStopShare" : "overlayShare", s.sharing ? "screenOn" : "screen", s.sharing ? "on" : "");
+    control("chatBtn", "overlayChat", "chat", chatShown ? "on" : "");
+    control("openApp", "overlayOpenApp", "open");
+    control("leave", "overlayLeave", "leave");
+    ["mute", "deafen", "camera", "share", "leave"].forEach(function (id) { $(id).hidden = !s.inCall; });
+    $("status").hidden = !s.inCall;
+    var ok = $("connected");
+    ok.classList.toggle("wait", !s.connected);
+    ok.querySelector("span").textContent = s.connected ? word("overlayConnected") : word("overlayConnecting");
+    $("where").textContent = s.server ? s.channel + " / " + s.server : (s.channel || word("overlayDirect"));
+    $("back").setAttribute("aria-label", word("overlayClose"));
+    $("back").title = word("overlayClose");
+    $("exitKey").textContent = s.keyLabel || "Esc";
+
+    // notifications
+    var toasts = s.toasts || [];
+    drawToasts(toasts);
+    widgets.notifications.classList.toggle("empty", !toasts.length);
+    $("noToasts").querySelector("span").textContent = word("overlayNoMessages");
+
+    // video, streams
+    widgets.video.classList.toggle("empty", !drawTiles("camera", $("videoTiles")));
+    $("noVideo").querySelector("span").textContent = word("overlayNoVideo");
+    widgets.streams.classList.toggle("empty", !drawTiles("screen", $("streamTiles")));
+    $("noStreams").querySelector("span").textContent = word("overlayNoStreams");
+
+    // activity
+    drawActivity(s.playing);
+    widgets.activity.classList.toggle("empty", !s.playing);
+    $("noGame").querySelector("span").textContent = word("overlayNotPlaying");
+
+    // chat: open, when asked for (a notification, the bar's button)
+    widgets.chat.hidden = !(s.open && chatShown);
+    widgets.chat.classList.toggle("empty", !s.chat);
+    $("noChat").querySelector("span").textContent = word("overlayNoChat");
+    drawChat(s.open && chatShown ? s.chat : null);
+
+    if (menuFor) drawMenu();
+    layout();
+    if (s.open && !wasOpen) {
+      setTimeout(function () { if (textarea && chatShown) textarea.focus(); else $("back").focus(); }, 30);
+    }
+  }
+
+  window.__zrzurOverlay = { draw: draw, frames: frames };
+  addEventListener("resize", layout);
 })();
 </script>
 </body>

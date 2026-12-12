@@ -15,7 +15,7 @@ import { installFrame } from "./frame";
 import { expose, fire } from "./ipc";
 import { globalKeys, installKeys } from "./keys";
 import { installNotifications } from "./notifications";
-import { overlay } from "./overlay";
+import { installOverlay, overlay } from "./overlay";
 import { canShare, installScreenShare, pickerBridge } from "./screen";
 import { installSelftest } from "./selftest";
 import type { Boot } from "./types";
@@ -44,6 +44,7 @@ function start(boot: Boot): void {
   const screenShare = canShare(versions);
   if (screenShare) installScreenShare();
   installKeys(versions);
+  installOverlay();
   installFrame(versions, config);
   installActivity();
 

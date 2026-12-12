@@ -46,6 +46,20 @@ pub struct Config {
     /// 0 top left, 1 top right, 2 bottom left, 3 bottom right (a number
     /// of any kind in the file: it is rounded and bounded where used)
     pub overlay_corner: f64,
+    /// The key that opens the overlay over a game ("Shift+Backquote": a
+    /// `KeyboardEvent.code` with Ctrl/Shift/Alt before it)
+    pub overlay_key: String,
+    /// New messages (direct and mentions) show over the game
+    pub overlay_notifications: bool,
+    /// Large pictures in the voice box
+    pub overlay_big_avatars: bool,
+    /// Names in the voice box: 0 always, 1 while speaking, 2 never
+    pub overlay_names: f64,
+    /// The overlay's widgets (voice, notifications, chat, video, streams,
+    /// activity): where each was dragged to, pinned over the game, its size
+    /// and opacity. Kept as it was written; `overlay::Widgets::of` reads it
+    /// (an odd entry falls back to that widget's defaults, never the file).
+    pub overlay_widgets: Map<String, Value>,
     #[serde(flatten)]
     pub other: Map<String, Value>,
 }
@@ -69,6 +83,12 @@ impl Default for Config {
             overlay_always: false,
             overlay_speaking_only: true,
             overlay_corner: 0.0,
+            // Discord's key, which players already know
+            overlay_key: "Shift+Backquote".into(),
+            overlay_notifications: true,
+            overlay_big_avatars: false,
+            overlay_names: 0.0,
+            overlay_widgets: Map::new(),
             other: Map::new(),
         }
     }
@@ -180,6 +200,30 @@ impl Config {
                 "overlay" => &mut self.overlay,
                 "overlayAlways" => &mut self.overlay_always,
                 "overlaySpeakingOnly" => &mut self.overlay_speaking_only,
+                "overlayKey" => {
+                    if let Some(key) = value
+                        .as_str()
+                        .filter(|k| crate::overlay::KeyBind::parse(k).is_some())
+                    {
+                        self.overlay_key = key.to_string();
+                    }
+                    continue;
+                }
+                "overlayNotifications" => &mut self.overlay_notifications,
+                "overlayBigAvatars" => &mut self.overlay_big_avatars,
+                "overlayNames" => {
+                    if let Some(n) = value.as_f64().filter(|n| n.is_finite()) {
+                        self.overlay_names = n.round().clamp(0.0, 2.0);
+                    }
+                    continue;
+                }
+                "overlayWidgets" => {
+                    // only what the overlay knows, each value bounded
+                    if value.is_object() {
+                        self.overlay_widgets = crate::overlay::Widgets::read(value).to_map();
+                    }
+                    continue;
+                }
                 "overlayCorner" => {
                     if let Some(n) = value.as_f64().filter(|n| n.is_finite()) {
                         self.overlay_corner = n.round().clamp(0.0, 3.0);
@@ -228,6 +272,19 @@ mod tests {
         assert_eq!(c.overlay_corner, 3.0);
         c.apply(&json!({"overlayCorner": "x"}));
         assert_eq!(c.overlay_corner, 3.0);
+        // the key must be one the overlay can take; places stay on screen
+        c.apply(&json!({"overlayKey": "Ctrl+Nope", "overlayNames": 7,
+            "overlayWidgets": {"voice": {"x": 4, "y": -9, "pinned": false}, "evil": {}},
+            "overlayNotifications": false}));
+        assert_eq!(c.overlay_key, "Shift+Backquote");
+        assert_eq!(c.overlay_names, 2.0);
+        let voice = &c.overlay_widgets["voice"];
+        assert_eq!((voice["x"].as_f64(), voice["y"].as_f64()), (Some(1.0), Some(-1.0)));
+        assert_eq!(voice["pinned"], json!(false));
+        assert!(!c.overlay_widgets.contains_key("evil"));
+        assert!(!c.overlay_notifications);
+        c.apply(&json!({"overlayKey": "Ctrl+Shift+KeyO"}));
+        assert_eq!(c.overlay_key, "Ctrl+Shift+KeyO");
     }
 
     #[test]

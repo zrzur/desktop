@@ -33,7 +33,15 @@ pub fn register(icon_png: &[u8]) {
     };
     use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 
-    let icon = dirs::data_local_dir().map(|d| d.join(APP_ID).join("toast-icon.png"));
+    // named by its content: Windows keeps the picture of a path it has
+    // seen (the fork's first, green logo stayed after the red one replaced
+    // it, owner 2026-12-11), so a new logo gets a new path
+    let mut hash: u32 = 0x811c9dc5;
+    for b in icon_png {
+        hash = (hash ^ *b as u32).wrapping_mul(0x01000193);
+    }
+    let icon = dirs::data_local_dir()
+        .map(|d| d.join(APP_ID).join(format!("toast-icon-{hash:08x}.png")));
     if let Some(icon) = &icon {
         if std::fs::read(icon).ok().as_deref() != Some(icon_png) {
             if let Some(dir) = icon.parent() {

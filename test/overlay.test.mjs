@@ -47,3 +47,53 @@ test("a new page's first 'no call' reaches the app, then the same is not sent ag
   await wait(120);
   assert.deepEqual(calls[2], ["overlay", { op: "update", args: null }]);
 });
+
+test("notifications and the chat reach the app; the same chat is sent once", async () => {
+  calls.length = 0;
+  overlay.notify({ title: "Sam", body: 7, channel: "c1", avatar: { bad: true } });
+  assert.deepEqual(calls[0], [
+    "overlay",
+    { op: "notify", args: { title: "Sam", body: "7", avatar: "", channel: "c1" } },
+  ]);
+  const view = { channel: "c1", title: "Sam", canSend: true, messages: [] };
+  overlay.chat(view);
+  overlay.chat({ ...view });
+  assert.equal(calls.filter((c) => c[1].op === "chat").length, 1);
+  overlay.chat(null);
+  assert.deepEqual(calls.at(-1), ["overlay", { op: "chat", args: null }]);
+});
+
+test("actions from the app reach the page's listeners until they stop", async () => {
+  const { installOverlay } = await import("../src/bridge/overlay.ts");
+  installOverlay();
+  const seen = [];
+  const stop = overlay.onAction((a) => seen.push(a.type));
+  window.__zrzurOverlay.action({ type: "toggleMute" });
+  window.__zrzurOverlay.action("nonsense");
+  stop();
+  window.__zrzurOverlay.action({ type: "leave" });
+  assert.deepEqual(seen, ["toggleMute"]);
+});
+
+test("only JPEG stills go to the app, and the call keeps its tiles and game", async () => {
+  calls.length = 0;
+  overlay.frames({ a: "data:image/jpeg;base64,AAAA", b: "javascript:alert(1)", c: 7 });
+  assert.deepEqual(calls, [["overlay", { op: "frames", args: { a: "data:image/jpeg;base64,AAAA" } }]]);
+  calls.length = 0;
+  overlay.frames({ b: "nope" });
+  assert.equal(calls.length, 0);
+  overlay.update({
+    channel: "Gaming",
+    server: "Jamers",
+    people: [],
+    tiles: [{ id: "u:camera", person: "u", name: "U", kind: "evil", watching: "yes" }],
+    playing: { name: "Overwatch 2", since: Number.NaN, picture: 5 },
+  });
+  await new Promise((r) => setTimeout(r, 150));
+  const sent = calls.find((c) => c[1].op === "update")[1].args;
+  assert.equal(sent.server, "Jamers");
+  assert.deepEqual(sent.tiles, [
+    { id: "u:camera", person: "u", name: "U", kind: "camera", watching: false, me: false },
+  ]);
+  assert.deepEqual(sent.playing, { name: "Overwatch 2", since: 0, picture: "" });
+});

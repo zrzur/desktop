@@ -36,6 +36,7 @@ pub const COMMANDS: &[&str] = &[
     "keys_ask_permission",
     "activity",
     "overlay",
+    "overlay_action",
     "update_check",
     "update_install",
     "selftest_report",

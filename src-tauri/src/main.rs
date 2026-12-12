@@ -263,6 +263,7 @@ fn main() {
             commands::selftest_report,
             activity::activity,
             overlay::overlay,
+            overlay::overlay_action,
             updater::update_check,
             updater::update_install,
         ])
@@ -279,6 +280,14 @@ fn main() {
                 tauri::webview_version().unwrap_or_default()
             );
             app.add_capability(page_capability(&shared.home))?;
+            // the overlay's own page (its windows are `overlay-<n>`): its
+            // actions, and nothing else
+            app.add_capability(
+                CapabilityBuilder::new("zrzur-overlay")
+                    .local(true)
+                    .window(format!("{}-*", overlay::LABEL))
+                    .permission("allow-overlay-action"),
+            )?;
             // rich presence: nothing runs until the page says the person shares
             app.manage(activity::Activity::new(handle.clone()));
             // the game overlay: no window until there is a call to show

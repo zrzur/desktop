@@ -196,7 +196,7 @@ fn own_modifier(code: &str) -> Option<Modifier> {
     }
 }
 
-fn known_code(code: &str) -> Option<&'static str> {
+pub(crate) fn known_code(code: &str) -> Option<&'static str> {
     KEYS.iter()
         .map(|k| k.0)
         .chain(MOUSE.iter().copied())
@@ -566,7 +566,7 @@ fn code_of_scan(scan: u16, extended: bool) -> Option<&'static str> {
 }
 
 #[allow(dead_code)]
-fn scan_of_code(code: &str) -> Option<(u16, bool)> {
+pub(crate) fn scan_of_code(code: &str) -> Option<(u16, bool)> {
     KEYS.iter().find(|k| k.0 == code).map(|k| (k.1, k.2))
 }
 

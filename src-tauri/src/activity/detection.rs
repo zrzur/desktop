@@ -259,6 +259,20 @@ pub struct DataActivity {
     pub small_text: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub buttons: Vec<Button>,
+    /// The group the person plays in, when the game said
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub party: Option<Party>,
+    /// The game gave a join secret. The secret itself stays in this app
+    /// (`Activity::join_secret`); the server only learns that there is one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub joinable: bool,
+}
+
+/// A group in a game: people in it and room for
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Party {
+    pub size: u32,
+    pub max: u32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -288,6 +302,32 @@ pub fn desktop_activity(entry: &Detectable, renamed: bool, since: &str) -> DataA
         }
     }
     shown
+}
+
+/// The Steam app id of a game on Zrzur's own list, from its Steam store
+/// link: by the list id an invite names, else by the exact name. Nothing
+/// that came over the network is ever opened; the address to start the
+/// game is built from this number only.
+pub fn steam_app_of(list: &[Detectable], game_id: Option<&str>, name: Option<&str>) -> Option<u64> {
+    let entry = list
+        .iter()
+        .filter(|e| e.category == "game")
+        .find(|e| game_id.is_some_and(|id| id == e.id))
+        .or_else(|| {
+            let name = name?.trim().to_lowercase();
+            list.iter()
+                .filter(|e| e.category == "game")
+                .find(|e| !name.is_empty() && e.name.to_lowercase() == name)
+        })?;
+    let rest = entry
+        .url
+        .as_deref()?
+        .strip_prefix("https://store.steampowered.com/app/")?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    if digits.is_empty() || digits.len() > 10 {
+        return None;
+    }
+    digits.parse().ok()
 }
 
 /// An app's own report keeps its own picture; without one, a program on
@@ -538,6 +578,19 @@ mod tests {
             name: name.into(),
             path: path.map(Into::into),
         }
+    }
+
+    #[test]
+    fn steam_games_on_the_list_can_be_started_and_nothing_else() {
+        let list = list();
+        assert_eq!(
+            steam_app_of(&list, Some("game.counter-strike-2"), None),
+            Some(730)
+        );
+        assert_eq!(steam_app_of(&list, None, Some("dota 2")), Some(570));
+        assert_eq!(steam_app_of(&list, Some("steam://run/1"), None), None);
+        assert_eq!(steam_app_of(&list, None, Some("A game nobody lists")), None);
+        assert_eq!(steam_app_of(&list, None, None), None);
     }
 
     #[test]
