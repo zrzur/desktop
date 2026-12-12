@@ -4,9 +4,17 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [26.5.0] - 2026-12-12
+
 ### Added
 
-- Invites to play and Ask to Join: when a game you play through Zrzur's presence connection can take people in, friends can join it from an invite or a request you accept. Zrzur hands the game its join information, or starts a Steam game from its list of games and hands it over when the game connects. Other games open in voice, and you join through the game's friends list.
+- Invites to play and Ask to Join: when a game you play through Zrzur's presence connection can take people in, friends can join it from an invite or a request you accept. Zrzur hands the game its join information, or starts a Steam game from its list of games and hands it over when the game connects. Other games open in voice, and you join through the game's friends list. The join secret stays in the app and the game, never in a message. This has not yet been tried with a real game.
+- Game overlay v2 (Windows): press Shift+` over a game to open the overlay. The screen dims, and a bar offers mute, deafen, camera, screen share, chat, open in Zrzur and leave. Widgets for voice (with a volume slider for each person), notifications, video, streams, activity and the call's chat can be dragged, pinned, resized and faded. Cameras and shared screens show as small stills, only while a widget shows them. New messages show for a few seconds while a game is in front. Esc, the key again or a click outside gives the game its focus back. Seven languages.
+
+### Fixed
+
+- Windows notifications show the current red Zrzur logo: the icon file is named by its content, so Windows reads a new logo.
+- A development build pointed at a local web client (`--force-server`, `ZRZUR_DESKTOP_URL`) no longer stays on "Zrzur is not reachable". Release builds still refuse loopback addresses.
 
 ## [26.4.1] - 2026-12-10
 
