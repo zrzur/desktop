@@ -11,8 +11,8 @@ use tauri::WebviewWindow;
 /// none (Maher, 2026-12-06).
 pub const INSPECT: bool = cfg!(debug_assertions) || cfg!(feature = "inspect");
 
-/// The switches that open the page to a debugger, taken out of what
-/// WebView2 reads from the environment
+/// The switches that open the page to a debugger or take the engine's
+/// walls down, taken out of what WebView2 reads from the environment
 #[cfg_attr(not(windows), allow(dead_code))]
 fn is_inspect_switch(arg: &str) -> bool {
     let name = arg.split('=').next().unwrap_or(arg);
@@ -26,6 +26,12 @@ fn is_inspect_switch(arg: &str) -> bool {
             | "--devtools-flags"
             | "--enable-logging"
             | "--js-flags"
+            | "--disable-web-security"
+            | "--no-sandbox"
+            | "--disable-site-isolation-trials"
+            | "--allow-running-insecure-content"
+            | "--load-extension"
+            | "--disable-extensions-except"
     )
 }
 
@@ -315,14 +321,38 @@ pub fn no_address_check(_w: &WebviewWindow) {}
 /// SmartScreen checks its addresses and downloads, and nothing typed is
 /// kept (passwords, forms)
 #[cfg(windows)]
-pub fn lock_browser_view(view: &tauri::Webview) {
+pub fn lock_browser_view(
+    view: &tauri::Webview,
+    on_url: impl Fn(String) + Send + 'static,
+    on_audio: impl Fn(bool, bool) + Send + 'static,
+) {
     use webview2_com::Microsoft::Web::WebView2::Win32::*;
-    use webview2_com::{LaunchingExternalUriSchemeEventHandler, PermissionRequestedEventHandler};
+    use webview2_com::{
+        IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
+        LaunchingExternalUriSchemeEventHandler, PermissionRequestedEventHandler,
+        SourceChangedEventHandler,
+    };
     use windows_core::Interface;
-    let _ = view.with_webview(|wv| unsafe {
+    let _ = view.with_webview(move |wv| unsafe {
         let Ok(core) = wv.controller().CoreWebView2() else {
             return;
         };
+        // a private profile or nothing: an old engine that cannot keep the
+        // view apart from the app's own store gets no page at all
+        let private = core
+            .cast::<ICoreWebView2_13>()
+            .and_then(|c| c.Profile())
+            .and_then(|p| {
+                let mut on = Default::default();
+                p.IsInPrivateModeEnabled(&mut on).map(|_| on)
+            })
+            .map(|on: windows_core::BOOL| on.as_bool())
+            .unwrap_or(false);
+        if !private {
+            log::error!("browser view: no private profile, closed");
+            let _ = wv.controller().Close();
+            return;
+        }
         if let Ok(settings) = core.Settings() {
             if let Ok(s8) = settings.cast::<ICoreWebView2Settings8>() {
                 let _ = s8.SetIsReputationCheckingRequired(true);
@@ -355,13 +385,78 @@ pub fn lock_browser_view(view: &tauri::Webview) {
             let mut token = 0i64;
             let _ = core18.add_LaunchingExternalUriScheme(&other, &mut token);
         }
+        // the address changes without a new page too (history.pushState)
+        let moved = SourceChangedEventHandler::create(Box::new(move |sender, _| {
+            if let Some(core) = sender {
+                let mut uri = windows_core::PWSTR::null();
+                core.Source(&mut uri)?;
+                on_url(webview2_com::take_pwstr(uri));
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = core.add_SourceChanged(&moved, &mut token);
+        // sound: playing or not, muted or not
+        if let Ok(core8) = core.cast::<ICoreWebView2_8>() {
+            let on_audio = std::sync::Arc::new(on_audio);
+            let tell = move |core: &ICoreWebView2_8, on_audio: &dyn Fn(bool, bool)| {
+                let (mut playing, mut muted) = (Default::default(), Default::default());
+                let _ = core.IsDocumentPlayingAudio(&mut playing);
+                let _ = core.IsMuted(&mut muted);
+                let (playing, muted): (windows_core::BOOL, windows_core::BOOL) = (playing, muted);
+                on_audio(playing.as_bool(), muted.as_bool());
+            };
+            let (a, b) = (on_audio.clone(), on_audio);
+            let (c1, c2) = (core8.clone(), core8.clone());
+            let playing =
+                IsDocumentPlayingAudioChangedEventHandler::create(Box::new(move |_, _| {
+                    tell(&c1, &*a);
+                    Ok(())
+                }));
+            let muted = IsMutedChangedEventHandler::create(Box::new(move |_, _| {
+                tell(&c2, &*b);
+                Ok(())
+            }));
+            let mut token = 0i64;
+            let _ = core8.add_IsDocumentPlayingAudioChanged(&playing, &mut token);
+            let _ = core8.add_IsMutedChanged(&muted, &mut token);
+        }
     });
+}
+
+/// Windows: the view's sound off or on again
+#[cfg(windows)]
+pub fn set_muted(view: &tauri::Webview, muted: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_8;
+    use windows_core::Interface;
+    let _ = view.with_webview(move |wv| unsafe {
+        if let Ok(core) = wv
+            .controller()
+            .CoreWebView2()
+            .and_then(|c| c.cast::<ICoreWebView2_8>())
+        {
+            let _ = core.SetIsMuted(muted);
+        }
+    });
+}
+
+/// macOS and Linux: every video and sound of the page, muted
+#[cfg(not(windows))]
+pub fn set_muted(view: &tauri::Webview, muted: bool) {
+    let _ = view.eval(&format!(
+        "document.querySelectorAll('video,audio').forEach(m=>m.muted={muted})"
+    ));
 }
 
 /// macOS and Linux: devices are refused in the view's own handler
 /// (browser.rs); the engines there have no other switches to set here
 #[cfg(not(windows))]
-pub fn lock_browser_view(_view: &tauri::Webview) {}
+pub fn lock_browser_view(
+    _view: &tauri::Webview,
+    _on_url: impl Fn(String) + Send + 'static,
+    _on_audio: impl Fn(bool, bool) + Send + 'static,
+) {
+}
 
 /// macOS and Linux: the same answers through Tauri's own handler. It sees
 /// the page's address, not the frame's; a frame of another site cannot ask

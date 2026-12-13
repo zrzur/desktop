@@ -402,6 +402,11 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
                 {
                     o.set_call(None);
                 }
+                // nor a video: the views belonged to the old page (they
+                // would play on, out of sight, with nothing to close them)
+                if w.label() == crate::MAIN {
+                    crate::browser::close_all(w.app_handle());
+                }
             }
             // the first page only: a later load (a reload after a crash,
             // the offline page trying again) must not pull the window out

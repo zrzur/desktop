@@ -1,7 +1,8 @@
 /**
  * The browser inside the app (proposal 0041): the page's browser tab asks
  * the app to lay a view of a web page over its own area, and hears back
- * where the view went (address, title, loading, pop-ups, downloads).
+ * where the view went (address, title, loading, links of other sites,
+ * sound).
  *
  * The view itself has no bridge and no command (browser.rs); only this
  * page, the app's own, drives it.
@@ -15,8 +16,11 @@ export type BrowserState = {
   url?: string;
   title?: string;
   loading?: boolean;
-  popup?: string;
-  downloaded?: string;
+  /** a link of another site: the page offers it, the view stays */
+  outside?: string;
+  /** the site plays sound; muted by the person */
+  audio?: boolean;
+  muted?: boolean;
 };
 
 type Listener = (state: BrowserState) => void;
@@ -37,7 +41,7 @@ export const browser = {
     invoke("browser_show", { id: Number(id), url: String(url), rect: place(rect) }),
   hide: (id: number) => fire("browser_hide", { id: Number(id) }),
   close: (id: number) => fire("browser_close", { id: Number(id) }),
-  /** back, forward, reload, stop, or open `url` */
+  /** back, forward, reload, stop, mute, unmute, or open `url` */
   go: (id: number, action: string, url?: string) =>
     invoke("browser_go", {
       id: Number(id),

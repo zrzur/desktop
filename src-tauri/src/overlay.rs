@@ -75,7 +75,11 @@ fn cut_text(s: &str, n: usize) -> String {
 
 /// A picture's address: https only
 fn picture(s: &mut String) {
-    if !s.starts_with("https://") || s.len() > 2048 {
+    // a debug build also takes the local test server's pictures (the local
+    // stack serves them over http); a release build, https only
+    let local = cfg!(debug_assertions)
+        && (s.starts_with("http://127.0.0.1:") || s.starts_with("http://localhost:"));
+    if !(s.starts_with("https://") || local) || s.len() > 2048 {
         s.clear();
     }
 }
@@ -1842,6 +1846,13 @@ mod tests {
         assert_eq!(c.people[0].avatar, "");
         assert_eq!(c.people[0].volume, 1.0);
         assert_eq!(c.people[1].avatar, "https://cdn.zrzur.com/avatars/x");
+        // the local test server's pictures: debug builds only
+        let mut local = "http://127.0.0.1:5267/avatars/a.svg".to_string();
+        picture(&mut local);
+        assert_eq!(local.is_empty(), !cfg!(debug_assertions));
+        let mut other = "http://example.com/a.png".to_string();
+        picture(&mut other);
+        assert!(other.is_empty());
         assert_eq!(c.people[1].volume, 3.0);
     }
 

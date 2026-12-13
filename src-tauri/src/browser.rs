@@ -10,13 +10,16 @@
 //!    written to disk, forgotten when the app closes;
 //! 4. no devices: camera, microphone, location, notifications, clipboard
 //!    reading and the rest are refused without asking;
-//! 5. web addresses only; the app's own address opens in the app; pop-ups
-//!    become a new browser tab of the page's; SmartScreen is on;
+//! 5. watch sites only (`WATCH`: video, live and music sites, Maher
+//!    2026-12-13); a link of another site is handed to the page, which
+//!    offers to open it in the person's browser; the app's own address
+//!    opens in the app; a pop-up of a watch site opens in the same view;
+//!    SmartScreen is on;
 //! 6. the address bar is the app's, outside the view;
 //! 7. downloads go to the Downloads folder under a free name, and say so.
 //!
-//! Memory (0041 §4): only what is seen is shown; at most `KEEP` views are
-//! kept, the oldest hidden one is closed (its tab keeps the address).
+//! Memory (0041 §4): only what is seen is shown; one view at a time
+//! (`KEEP`), a second closes the first (its tab keeps the address).
 //!
 //! Each view is a borderless window owned by the main one, laid over the
 //! tab's stage and moved with it. Not a child view inside the main window:
@@ -27,17 +30,103 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use serde::Serialize;
-use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, Url, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
 };
 
-use crate::window::{self, download_place};
+use crate::window;
 use crate::Shared;
 
-/// Views kept at once (shown and hidden together)
-pub const KEEP: usize = 3;
+/// Views kept at once (shown and hidden together): one link at a time
+pub const KEEP: usize = 1;
+
+/// The sites the view opens, and their subdomains. The page holds the same
+/// list (web `browsePlace.ts` WATCH_HOSTS).
+pub const WATCH: &[&str] = &[
+    "youtube.com",
+    "youtu.be",
+    "youtube-nocookie.com",
+    "kick.com",
+    "twitch.tv",
+    "tiktok.com",
+    "instagram.com",
+    "facebook.com",
+    "fb.watch",
+    "x.com",
+    "twitter.com",
+    "snapchat.com",
+    "douyin.com",
+    "vimeo.com",
+    "dailymotion.com",
+    "dai.ly",
+    "streamable.com",
+    "bilibili.com",
+    "b23.tv",
+    "youku.com",
+    "v.qq.com",
+    "nicovideo.jp",
+    "tv.naver.com",
+    "chzzk.naver.com",
+    "sooplive.co.kr",
+    "ted.com",
+    "loom.com",
+    "spotify.com",
+    "soundcloud.com",
+    "deezer.com",
+];
+
+/// Sign-in pages the watch sites send people to: they open in the view
+/// when a site goes there, never from a link of the chat
+fn sign_in_page(u: &Url) -> bool {
+    let Some(host) = u.host_str() else {
+        return false;
+    };
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    match host.as_str() {
+        "accounts.google.com"
+        | "accounts.youtube.com"
+        | "consent.google.com"
+        | "consent.youtube.com"
+        | "accounts.spotify.com"
+        | "appleid.apple.com" => true,
+        // Google's own check that a person signs in, not a robot
+        "www.google.com" => ["/sorry", "/recaptcha", "/accounts", "/signin"]
+            .iter()
+            .any(|p| u.path().starts_with(p)),
+        _ => false,
+    }
+}
+
+/// The view is at this page already (the part after `#` aside)
+fn same_page(at: Option<&Url>, url: &Url) -> bool {
+    at.is_some_and(|at| {
+        let (mut a, mut b) = (at.clone(), url.clone());
+        a.set_fragment(None);
+        b.set_fragment(None);
+        a == b
+    })
+}
+
+/// Watch sites all speak https: a plain http address goes there instead
+pub fn secure(mut u: Url) -> Url {
+    if u.scheme() == "http" {
+        let _ = u.set_scheme("https");
+    }
+    u
+}
+
+/// A page of one of the watch sites
+pub fn watch_site(u: &Url) -> bool {
+    let Some(host) = u.host_str() else {
+        return false;
+    };
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    WATCH
+        .iter()
+        .any(|site| host == *site || host.strip_suffix(site).is_some_and(|h| h.ends_with('.')))
+}
 
 /// One view: the page's id for it, and when it was last hidden
 struct View {
@@ -48,6 +137,9 @@ struct View {
     rect: Rect,
     /// hidden by the app with its window (the tray), not by the page
     stowed: bool,
+    /// its window is being made: a second ask waits for it, never makes
+    /// another (a page asking twice in a row would open two)
+    building: bool,
 }
 
 #[derive(Default)]
@@ -78,12 +170,14 @@ struct State {
     title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     loading: Option<bool>,
-    /// a link that wanted a new window: the page opens a new tab for it
+    /// a link of another site: the page offers it, never opens it itself
     #[serde(skip_serializing_if = "Option::is_none")]
-    popup: Option<String>,
-    /// a file went to the Downloads folder
+    outside: Option<String>,
+    /// the site plays sound (the bar shows its mute button)
     #[serde(skip_serializing_if = "Option::is_none")]
-    downloaded: Option<String>,
+    audio: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    muted: Option<bool>,
 }
 
 /// Only a web address a browser may show: http or https, no name and
@@ -155,6 +249,34 @@ fn view_of(app: &AppHandle, id: u32) -> Option<WebviewWindow> {
     app.get_webview_window(&label)
 }
 
+/// Windows 11: round corners as the app's own cards (8 px), no border
+#[cfg(windows)]
+fn round_corners(view: &WebviewWindow) {
+    use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
+    let Ok(hwnd) = view.hwnd() else { return };
+    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    const DWMWA_BORDER_COLOR: u32 = 34;
+    const DWMWCP_ROUND: u32 = 2;
+    const DWMWA_COLOR_NONE: u32 = 0xFFFF_FFFE;
+    for (attr, value) in [
+        (DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND),
+        (DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE),
+    ] {
+        // SAFETY: a window of ours, a 4-byte value as the attribute wants
+        unsafe {
+            DwmSetWindowAttribute(
+                hwnd.0 as _,
+                attr,
+                &value as *const u32 as *const core::ffi::c_void,
+                4,
+            );
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn round_corners(_view: &WebviewWindow) {}
+
 /// The main window moved or changed size: the shown views go with it
 pub fn follow(app: &AppHandle) {
     let Some(main) = window::main_window(app) else {
@@ -202,15 +324,27 @@ pub fn stow(app: &AppHandle, away: bool) {
 /// Show the page's view over `rect`; made the first time, at `url`
 pub fn show(app: &AppHandle, id: u32, url: &str, rect: Rect) -> Result<(), String> {
     let home = app_home(app);
-    let url = Url::parse(url).map_err(|_| "not a web address")?;
-    if !web_address(&url, &home) {
-        return Err("not a web address".into());
+    let url = secure(Url::parse(url).map_err(|_| "not a web address")?);
+    let view = view_of(app, id);
+    // a watch site, or the page the view is on already (a sign-in page the
+    // site sent it to: shown again after a menu, never opened from here)
+    let here = view
+        .as_ref()
+        .is_some_and(|v| same_page(v.url().ok().as_ref(), &url));
+    if !here && (!web_address(&url, &home) || !watch_site(&url)) {
+        return Err("not a watch site".into());
     }
     let main = window::main_window(app).ok_or("no window")?;
 
-    if let Some(view) = view_of(app, id) {
+    if let Some(view) = view {
+        // the page asks for this address: the view goes there if it is not
+        // (another part took the one view over, or the page was reloaded)
+        if !same_page(view.url().ok().as_ref(), &url) {
+            let _ = view.navigate(url);
+        }
         lay(&main, &view, rect);
         let _ = view.show();
+        crate::webview::memory_level(&view, false);
         let browser = app.state::<Browser>();
         let mut views = browser.views.lock().unwrap();
         if let Some(v) = views.iter_mut().find(|v| v.id == id) {
@@ -221,19 +355,41 @@ pub fn show(app: &AppHandle, id: u32, url: &str, rect: Rect) -> Result<(), Strin
         return Ok(());
     }
 
+    // the place in the list is taken before the window is made: an ask
+    // that comes meanwhile only moves where it will be laid
     let label = {
         let browser = app.state::<Browser>();
+        let mut views = browser.views.lock().unwrap();
+        if let Some(v) = views.iter_mut().find(|v| v.id == id) {
+            if v.building {
+                v.rect = rect;
+                v.hidden = None;
+                return Ok(());
+            }
+        }
+        // a view whose window is gone (closed with the app's window)
+        views.retain(|v| v.id != id);
         let mut next = browser.next.lock().unwrap();
         *next += 1;
-        format!("browser-{}", *next)
+        let label = format!("browser-{}", *next);
+        views.push(View {
+            id,
+            label: label.clone(),
+            hidden: None,
+            rect,
+            stowed: false,
+            building: true,
+        });
+        label
     };
     let config = app.state::<Shared>().config.lock().unwrap().clone();
     let nav_app = app.clone();
     let nav_home = home.clone();
+    let nav_label = label.clone();
     let pop_app = app.clone();
+    let pop_label = label.clone();
     let load_app = app.clone();
     let title_app = app.clone();
-    let down_app = app.clone();
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
         .parent(&main)
         .map_err(|e| e.to_string())?
@@ -251,26 +407,44 @@ pub fn show(app: &AppHandle, id: u32, url: &str, rect: Rect) -> Result<(), Strin
         .disable_drag_drop_handler()
         .zoom_hotkeys_enabled(true)
         .background_color(tauri::window::Color(0xFF, 0xFF, 0xFF, 0xFF))
-        // 5: web addresses only; the app's own address opens in the app
+        // 5: watch sites only, over https. Anything else, the app's own
+        // address included, is only offered to the person: a page in the
+        // view never moves the app itself (a call or a draft would be lost)
         .on_navigation(move |u| {
-            if web_address(u, &nav_home) {
-                return true;
-            }
-            if u.origin() == nav_home.origin() {
-                if let Some(w) = window::main_window(&nav_app) {
-                    let _ = w.navigate(u.clone());
+            if web_address(u, &nav_home) && (watch_site(u) || sign_in_page(u)) {
+                if u.scheme() == "https" {
+                    return true;
                 }
+                if let Some(view) = nav_app.get_webview_window(&nav_label) {
+                    let _ = view.navigate(secure(u.clone()));
+                }
+                return false;
+            }
+            if matches!(u.scheme(), "http" | "https") && u.host_str().is_some() {
+                send(
+                    &nav_app,
+                    &State {
+                        id,
+                        outside: Some(u.to_string()),
+                        ..State::default()
+                    },
+                );
             }
             false
         })
-        // 5: a pop-up becomes a new tab of the page's
+        // 5: one link at a time: a pop-up of a watch site opens here
         .on_new_window(move |u, _features| {
-            if web_address(&u, &app_home(&pop_app)) {
+            let home = app_home(&pop_app);
+            if web_address(&u, &home) && watch_site(&u) {
+                if let Some(view) = pop_app.get_webview_window(&pop_label) {
+                    let _ = view.navigate(secure(u));
+                }
+            } else if matches!(u.scheme(), "http" | "https") && u.host_str().is_some() {
                 send(
                     &pop_app,
                     &State {
                         id,
-                        popup: Some(u.to_string()),
+                        outside: Some(u.to_string()),
                         ..State::default()
                     },
                 );
@@ -298,34 +472,9 @@ pub fn show(app: &AppHandle, id: u32, url: &str, rect: Rect) -> Result<(), Strin
                 },
             );
         })
-        // 7: to the Downloads folder, under a free name
-        .on_download(move |_view, event| match event {
-            DownloadEvent::Requested { url, destination } => match dirs::download_dir() {
-                Some(dir) => {
-                    *destination = download_place(&dir, destination, &url);
-                    true
-                }
-                None => false,
-            },
-            DownloadEvent::Finished {
-                path,
-                success: true,
-                ..
-            } => {
-                if let Some(name) = path.as_ref().and_then(|p| p.file_name()) {
-                    send(
-                        &down_app,
-                        &State {
-                            id,
-                            downloaded: Some(name.to_string_lossy().to_string()),
-                            ..State::default()
-                        },
-                    );
-                }
-                true
-            }
-            _ => true,
-        });
+        // 7: nothing is saved from the view: a site to watch has nothing
+        // to download, and a file that lands unasked is how harm starts
+        .on_download(|_view, _event| false);
     // 4 on macOS and Linux (Windows: webview::lock_browser_view)
     #[cfg(not(windows))]
     let builder = builder.on_permission_request(|_, kind| {
@@ -337,21 +486,104 @@ pub fn show(app: &AppHandle, id: u32, url: &str, rect: Rect) -> Result<(), Strin
         }
     });
 
-    let view = builder.build().map_err(|e| e.to_string())?;
+    let view = match builder.build() {
+        Ok(view) => view,
+        Err(e) => {
+            let browser = app.state::<Browser>();
+            browser.views.lock().unwrap().retain(|v| v.label != label);
+            return Err(e.to_string());
+        }
+    };
     // 4 and 5: no devices, SmartScreen on, nothing saved by the engine
-    crate::webview::lock_browser_view(view.as_ref());
-    lay(&main, &view, rect);
-    let _ = view.show();
+    let url_app = app.clone();
+    let audio_app = app.clone();
+    crate::webview::lock_browser_view(
+        view.as_ref(),
+        // the site moved without loading a page (Kick, YouTube): the bar
+        // follows
+        move |url| {
+            send(
+                &url_app,
+                &State {
+                    id,
+                    url: Some(url),
+                    ..State::default()
+                },
+            )
+        },
+        move |audio, muted| {
+            send(
+                &audio_app,
+                &State {
+                    id,
+                    audio: Some(audio),
+                    muted: Some(muted),
+                    ..State::default()
+                },
+            )
+        },
+    );
+    round_corners(&view);
+    // a video's full screen fills its part, never the whole screen: Tauri
+    // makes the window full screen when a page asks; its size and place go
+    // back over the part at once. The window keeps Tauri's full-screen mark
+    // (taking it off would end the page's full screen too), and Tauri takes
+    // it off itself when the page leaves full screen.
+    let full_app = app.clone();
+    let full_view = view.clone();
+    let full_label = label.clone();
+    view.on_window_event(move |event| {
+        let tauri::WindowEvent::Resized(size) = event else {
+            return;
+        };
+        if !full_view.is_fullscreen().unwrap_or(false) {
+            return;
+        }
+        let Some(main) = window::main_window(&full_app) else {
+            return;
+        };
+        let rect = full_app
+            .state::<Browser>()
+            .views
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|v| v.label == full_label)
+            .map(|v| v.rect);
+        let (Some(rect), Ok(inside), Ok(scale)) =
+            (rect, main.inner_position(), main.scale_factor())
+        else {
+            return;
+        };
+        let (x, y, w, h) = on_screen(rect, (inside.x, inside.y), scale);
+        // laid already (this very event may be ours)
+        if size.width == w && size.height == h {
+            return;
+        }
+        let _ = full_view.set_position(PhysicalPosition::new(x, y));
+        let _ = full_view.set_size(PhysicalSize::new(w, h));
+    });
 
     let browser = app.state::<Browser>();
     let mut views = browser.views.lock().unwrap();
-    views.push(View {
-        id,
-        label,
-        hidden: None,
-        rect,
-        stowed: false,
-    });
+    // where and whether the page wants it now (it may have asked again
+    // while the window was made)
+    let (rect, hidden) = match views.iter_mut().find(|v| v.label == label) {
+        Some(v) => {
+            v.building = false;
+            (v.rect, v.hidden.is_some())
+        }
+        // closed by the page while it was made
+        None => {
+            drop(views);
+            let _ = view.close();
+            return Ok(());
+        }
+    };
+    lay(&main, &view, rect);
+    if !hidden {
+        let _ = view.show();
+    }
     let ids: Vec<_> = views.iter().map(|v| (v.id, v.hidden)).collect();
     let close = to_close(&ids, KEEP);
     let labels: Vec<String> = views
@@ -373,6 +605,8 @@ pub fn show(app: &AppHandle, id: u32, url: &str, rect: Rect) -> Result<(), Strin
 pub fn hide(app: &AppHandle, id: u32) {
     if let Some(view) = view_of(app, id) {
         let _ = view.hide();
+        // out of sight: the engine drops what it can rebuild
+        crate::webview::memory_level(&view, true);
     }
     let browser = app.state::<Browser>();
     let mut views = browser.views.lock().unwrap();
@@ -390,6 +624,23 @@ pub fn close(app: &AppHandle, id: u32) {
     browser.views.lock().unwrap().retain(|v| v.id != id);
 }
 
+/// Close every view: the page that showed them is gone (the main window
+/// reloads or goes to another page), so none of them is laid or heard
+pub fn close_all(app: &AppHandle) {
+    let labels: Vec<String> = {
+        let Some(browser) = app.try_state::<Browser>() else {
+            return;
+        };
+        let mut views = browser.views.lock().unwrap();
+        views.drain(..).map(|v| v.label).collect()
+    };
+    for label in labels {
+        if let Some(view) = app.get_webview_window(&label) {
+            let _ = view.close();
+        }
+    }
+}
+
 /// The bar's buttons and the address typed in it
 pub fn go(app: &AppHandle, id: u32, action: &str, url: Option<&str>) -> Result<(), String> {
     let view = view_of(app, id).ok_or("no such view")?;
@@ -398,10 +649,14 @@ pub fn go(app: &AppHandle, id: u32, action: &str, url: Option<&str>) -> Result<(
         "forward" => view.eval("history.forward()").map_err(|e| e.to_string()),
         "reload" => view.reload().map_err(|e| e.to_string()),
         "stop" => view.eval("window.stop()").map_err(|e| e.to_string()),
+        "mute" | "unmute" => {
+            crate::webview::set_muted(view.as_ref(), action == "mute");
+            Ok(())
+        }
         "open" => {
-            let url = Url::parse(url.unwrap_or_default()).map_err(|_| "not a web address")?;
-            if !web_address(&url, &app_home(app)) {
-                return Err("not a web address".into());
+            let url = secure(Url::parse(url.unwrap_or_default()).map_err(|_| "not a web address")?);
+            if !web_address(&url, &app_home(app)) || !watch_site(&url) {
+                return Err("not a watch site".into());
             }
             view.navigate(url).map_err(|e| e.to_string())
         }
@@ -427,6 +682,49 @@ mod tests {
         assert!(!ok("tauri://localhost/"));
         assert!(!ok("ms-settings:privacy"));
         assert!(!ok("https://user:pass@example.com/"));
+    }
+
+    #[test]
+    fn same_page_ignores_the_fragment() {
+        let u = |s: &str| Url::parse(s).unwrap();
+        let at = u("https://www.youtube.com/watch?v=x#t=3");
+        assert!(same_page(
+            Some(&at),
+            &u("https://www.youtube.com/watch?v=x")
+        ));
+        assert!(!same_page(Some(&at), &u("https://kick.com/x")));
+        assert!(!same_page(None, &u("https://kick.com/x")));
+    }
+
+    #[test]
+    fn sign_in_pages_only() {
+        let s = |x: &str| sign_in_page(&Url::parse(x).unwrap());
+        assert!(s("https://accounts.google.com/ServiceLogin?x"));
+        assert!(s("https://www.google.com/sorry/index"));
+        assert!(!s("https://www.google.com/search?q=x"));
+        assert!(!s("https://google.com.evil.example/"));
+        assert!(!s("https://example.com/"));
+    }
+
+    #[test]
+    fn http_goes_to_https() {
+        let u = |s: &str| secure(Url::parse(s).unwrap()).to_string();
+        assert_eq!(u("http://kick.com/x"), "https://kick.com/x");
+        assert_eq!(u("https://kick.com/x"), "https://kick.com/x");
+    }
+
+    #[test]
+    fn watch_sites_only() {
+        let w = |s: &str| watch_site(&Url::parse(s).unwrap());
+        assert!(w("https://www.youtube.com/watch?v=x"));
+        assert!(w("https://m.youtube.com/"));
+        assert!(w("https://kick.com/x"));
+        assert!(w("https://clips.twitch.tv/x"));
+        assert!(w("https://YOUTUBE.COM./"));
+        assert!(!w("https://youtube.com.evil.example/"));
+        assert!(!w("https://notyoutube.com/"));
+        assert!(!w("https://qq.com/"));
+        assert!(!w("https://example.com/"));
     }
 
     #[test]
@@ -467,5 +765,8 @@ mod tests {
         // all shown (split view, parts): none is closed
         let shown = [(1, None), (2, None), (3, None), (4, None)];
         assert!(to_close(&shown, 3).is_empty());
+        // one link at a time: the hidden one goes as a new one opens
+        let old = [(1, Some(now)), (2, None)];
+        assert_eq!(to_close(&old, KEEP), vec![1]);
     }
 }
