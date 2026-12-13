@@ -135,7 +135,8 @@ pub fn open(app: &AppHandle, path: &str) -> Result<(), String> {
         Some(a) => builder.position(a.x, a.y).inner_size(a.width, a.height),
         None => builder.inner_size(520.0, 900.0).center(),
     };
-    builder.build().map_err(|e| e.to_string())?;
+    let side = builder.build().map_err(|e| e.to_string())?;
+    crate::webview::no_address_check(&side);
     Ok(())
 }
 

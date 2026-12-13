@@ -30,12 +30,14 @@ pub fn bring_back(app: &AppHandle) {
         let _ = w.show();
         let _ = w.set_focus();
         sync_memory(&w);
+        crate::browser::stow(app, false);
     }
     tray::refresh(app);
 }
 
 pub fn hide_to_tray(w: &WebviewWindow) {
     let _ = w.hide();
+    crate::browser::stow(w.app_handle(), true);
     sync_memory(w);
     tray::refresh(w.app_handle());
 }
@@ -218,7 +220,9 @@ pub(crate) fn areas(app: &AppHandle) -> (Vec<Area>, Option<Area>) {
 /// shares one browser (WebView2 refuses a second one with other switches),
 /// so the overlay's window takes the same.
 ///
-/// The same switches wry uses by default; and, like the Electron app's
+/// The same switches wry uses by default, except SmartScreen: it stays on
+/// for the browser's views (proposal 0041), and the app's own views turn
+/// its address check off (`webview::no_address_check`). And, like the Electron app's
 /// `backgroundThrottling: false`, a hidden window keeps its timers: the
 /// gateway pings every 20 s, and Chromium slows hidden pages' timers to
 /// once a minute after 5 minutes (the connection would drop in the tray).
@@ -228,7 +232,7 @@ pub fn browser_args(config: &crate::config::Config) -> String {
     static ARGS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     ARGS.get_or_init(|| {
         let mut args = [
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,IntensiveWakeUpThrottling",
+            "--disable-features=msWebOOUI,msPdfOOUI,IntensiveWakeUpThrottling",
             "--disable-background-timer-throttling",
             "--disable-renderer-backgrounding",
             "--disable-backgrounding-occluded-windows",
@@ -441,6 +445,7 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
     set_window_icons(&window);
     webview::app_not_browser(&window);
     webview::answer_permissions(&window, origin);
+    webview::no_address_check(&window);
     webview::enable_calls(&window);
     webview::recover_on_failure(&window);
     webview::follow_page_fullscreen(&window);

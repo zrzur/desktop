@@ -105,6 +105,38 @@ pub async fn window_open(app: AppHandle, path: String) -> Result<(), String> {
     crate::side_window::open(&app, &path)
 }
 
+/// The browser inside the app (proposal 0041). Async like `window_open`:
+/// a view is built on the main thread, which must not be waiting on us.
+#[tauri::command]
+pub async fn browser_show(
+    app: AppHandle,
+    id: u32,
+    url: String,
+    rect: crate::browser::Rect,
+) -> Result<(), String> {
+    crate::browser::show(&app, id, &url, rect)
+}
+
+#[tauri::command]
+pub async fn browser_hide(app: AppHandle, id: u32) {
+    crate::browser::hide(&app, id);
+}
+
+#[tauri::command]
+pub async fn browser_close(app: AppHandle, id: u32) {
+    crate::browser::close(&app, id);
+}
+
+#[tauri::command]
+pub async fn browser_go(
+    app: AppHandle,
+    id: u32,
+    action: String,
+    url: Option<String>,
+) -> Result<(), String> {
+    crate::browser::go(&app, id, &action, url.as_deref())
+}
+
 #[tauri::command]
 pub fn window_focus(app: AppHandle) {
     window::bring_back(&app);

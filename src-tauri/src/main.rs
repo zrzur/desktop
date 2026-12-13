@@ -15,6 +15,7 @@
 
 mod activity;
 mod app_url;
+mod browser;
 // the taskbar number and the tray dot (macOS draws its own Dock badge)
 #[cfg(not(target_os = "macos"))]
 mod badge;
@@ -155,7 +156,9 @@ fn page_capability(home: &Url) -> CapabilityBuilder {
     let origin = home.origin().ascii_serialization();
     let mut cap = CapabilityBuilder::new("zrzur-app")
         .remote(format!("{origin}/*"))
-        .window(MAIN);
+        // the view named main, not the window: a browser view inside the
+        // main window (browser.rs) must never match (proposal 0041 §3)
+        .webview(MAIN);
     for cmd in [
         "config-get",
         "config-set",
@@ -168,6 +171,10 @@ fn page_capability(home: &Url) -> CapabilityBuilder {
         "window-close",
         "window-focus",
         "window-open",
+        "browser-show",
+        "browser-hide",
+        "browser-close",
+        "browser-go",
         "call-attention",
         "set-badge-count",
         "relaunch",
@@ -251,6 +258,7 @@ fn main() {
             pending_link: Mutex::new(None),
         })
         .manage(updater::Pending::default())
+        .manage(browser::Browser::default())
         .invoke_handler(tauri::generate_handler![
             commands::config_get,
             commands::config_set,
@@ -263,6 +271,10 @@ fn main() {
             commands::window_close,
             commands::window_focus,
             commands::window_open,
+            commands::browser_show,
+            commands::browser_hide,
+            commands::browser_close,
+            commands::browser_go,
             commands::call_attention,
             commands::set_badge_count,
             commands::relaunch,
@@ -389,9 +401,13 @@ fn main() {
                             quit(app);
                         }
                     }
-                    WindowEvent::Moved(_) => window::remember_place(&w),
+                    WindowEvent::Moved(_) => {
+                        window::remember_place(&w);
+                        browser::follow(app);
+                    }
                     WindowEvent::Resized(_) => {
                         window::remember_place(&w);
+                        browser::follow(app);
                         // minimised: as little memory as when hidden in the
                         // tray; back on screen: normal again
                         window::sync_memory(&w);

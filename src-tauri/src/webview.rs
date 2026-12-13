@@ -287,6 +287,82 @@ pub fn answer_permissions(w: &WebviewWindow, origin: String) {
 #[cfg(not(windows))]
 pub fn answer_permissions(_w: &WebviewWindow, _origin: String) {}
 
+/// The app's own views load the app's own address only: Microsoft's check of
+/// each address (SmartScreen) is for the browser's views, not for these
+#[cfg(windows)]
+pub fn no_address_check(w: &WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use windows_core::Interface;
+    let _ = w.with_webview(|wv| unsafe {
+        let Ok(core) = wv.controller().CoreWebView2() else {
+            return;
+        };
+        if let Ok(settings) = core
+            .Settings()
+            .and_then(|s| s.cast::<ICoreWebView2Settings8>())
+        {
+            let _ = settings.SetIsReputationCheckingRequired(false);
+        }
+    });
+}
+
+#[cfg(not(windows))]
+pub fn no_address_check(_w: &WebviewWindow) {}
+
+/// A view of the browser (browser.rs, proposal 0041): every device asked
+/// for is refused without a question (only sound and video play), links to
+/// other programs (`ms-settings:`, `steam:`, `mailto:` …) are refused,
+/// SmartScreen checks its addresses and downloads, and nothing typed is
+/// kept (passwords, forms)
+#[cfg(windows)]
+pub fn lock_browser_view(view: &tauri::Webview) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use webview2_com::{LaunchingExternalUriSchemeEventHandler, PermissionRequestedEventHandler};
+    use windows_core::Interface;
+    let _ = view.with_webview(|wv| unsafe {
+        let Ok(core) = wv.controller().CoreWebView2() else {
+            return;
+        };
+        if let Ok(settings) = core.Settings() {
+            if let Ok(s8) = settings.cast::<ICoreWebView2Settings8>() {
+                let _ = s8.SetIsReputationCheckingRequired(true);
+            }
+            if let Ok(s4) = settings.cast::<ICoreWebView2Settings4>() {
+                let _ = s4.SetIsPasswordAutosaveEnabled(false);
+                let _ = s4.SetIsGeneralAutofillEnabled(false);
+            }
+        }
+        let asked = PermissionRequestedEventHandler::create(Box::new(|_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
+            args.PermissionKind(&mut kind)?;
+            args.SetState(if kind == COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY {
+                COREWEBVIEW2_PERMISSION_STATE_ALLOW
+            } else {
+                COREWEBVIEW2_PERMISSION_STATE_DENY
+            })?;
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = core.add_PermissionRequested(&asked, &mut token);
+        if let Ok(core18) = core.cast::<ICoreWebView2_18>() {
+            let other = LaunchingExternalUriSchemeEventHandler::create(Box::new(|_, args| {
+                if let Some(args) = args {
+                    args.SetCancel(true)?;
+                }
+                Ok(())
+            }));
+            let mut token = 0i64;
+            let _ = core18.add_LaunchingExternalUriScheme(&other, &mut token);
+        }
+    });
+}
+
+/// macOS and Linux: devices are refused in the view's own handler
+/// (browser.rs); the engines there have no other switches to set here
+#[cfg(not(windows))]
+pub fn lock_browser_view(_view: &tauri::Webview) {}
+
 /// macOS and Linux: the same answers through Tauri's own handler. It sees
 /// the page's address, not the frame's; a frame of another site cannot ask
 /// for the microphone or camera anyway unless the page's `allow` lets it.
