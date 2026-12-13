@@ -916,20 +916,26 @@
     },
     {
       "path": "src-tauri/tauri.conf.json",
-      "sha256": "c94daba4f02c63b95546e4acef315cf8a6d7c8044c4cabca270194841e7d6539",
-      "bytes": 2782,
+      "sha256": "8a05900431aa363147d95d526818e45259ed6133fd456323853725551a5f671c",
+      "bytes": 3124,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src-tauri/tauri.preview.conf.json",
-      "sha256": "ebcfe5f6223637755bb14e6848318e5f15c40c47fd996a964e8798a724e9827b",
-      "bytes": 547,
+      "sha256": "1c04d282a73f254e08dc3ebba986d450fa083fefad7e817be47e8f4cd56f17f0",
+      "bytes": 641,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src-tauri/windows/hooks.nsh",
-      "sha256": "cef38f7c58faa6ede2fcb9084ed751e0e16e0b127c0fc04f4e1b1e31b6728322",
-      "bytes": 1306,
+      "sha256": "1496aa70340e12a32d5d4ec6015f3f0dd65fa62e0a49b8f3540ebc54306bc2d2",
+      "bytes": 2001,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src-tauri/windows/installer.nsi",
+      "sha256": "a2b0b910132bd1f517bf5bc221fdd1642dd9b9c44598cf47ffdc308afc4881e1",
+      "bytes": 24315,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -1014,6 +1020,12 @@
       "path": "test/identity.test.mjs",
       "sha256": "6a0f5424a9e78048f73c4c81a097fe38440525148a8adf67d390fad68d0efb46",
       "bytes": 1575,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
+      "path": "test/installer.test.mjs",
+      "sha256": "40933dd8a8dde7caab9283e0bd6d9e77e04db7e953406b4b9d55ef2a1d83bcfc",
+      "bytes": 2532,
       "category": "synthetic-test-source-or-fixture"
     },
     {
