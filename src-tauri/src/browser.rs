@@ -10,11 +10,10 @@
 //!    written to disk, forgotten when the app closes;
 //! 4. no devices: camera, microphone, location, notifications, clipboard
 //!    reading and the rest are refused without asking;
-//! 5. watch sites only (`WATCH`: video, live and music sites, Maher
-//!    2026-12-13); a link of another site is handed to the page, which
-//!    offers to open it in the person's browser; the app's own address
-//!    opens in the app; a pop-up of a watch site opens in the same view;
-//!    SmartScreen is on;
+//! 5. web pages only, over https (any site: Maher 2026-12-13, evening);
+//!    the app's own address and other kinds of link are handed to the
+//!    page, which offers them to the person; a pop-up opens in the same
+//!    view; SmartScreen is on;
 //! 6. the address bar is the app's, outside the view;
 //! 7. downloads go to the Downloads folder under a free name, and say so.
 //!
@@ -42,63 +41,6 @@ use crate::Shared;
 /// Views kept at once (shown and hidden together): one link at a time
 pub const KEEP: usize = 1;
 
-/// The sites the view opens, and their subdomains. The page holds the same
-/// list (web `browsePlace.ts` WATCH_HOSTS).
-pub const WATCH: &[&str] = &[
-    "youtube.com",
-    "youtu.be",
-    "youtube-nocookie.com",
-    "kick.com",
-    "twitch.tv",
-    "tiktok.com",
-    "instagram.com",
-    "facebook.com",
-    "fb.watch",
-    "x.com",
-    "twitter.com",
-    "snapchat.com",
-    "douyin.com",
-    "vimeo.com",
-    "dailymotion.com",
-    "dai.ly",
-    "streamable.com",
-    "bilibili.com",
-    "b23.tv",
-    "youku.com",
-    "v.qq.com",
-    "nicovideo.jp",
-    "tv.naver.com",
-    "chzzk.naver.com",
-    "sooplive.co.kr",
-    "ted.com",
-    "loom.com",
-    "spotify.com",
-    "soundcloud.com",
-    "deezer.com",
-];
-
-/// Sign-in pages the watch sites send people to: they open in the view
-/// when a site goes there, never from a link of the chat
-fn sign_in_page(u: &Url) -> bool {
-    let Some(host) = u.host_str() else {
-        return false;
-    };
-    let host = host.trim_end_matches('.').to_ascii_lowercase();
-    match host.as_str() {
-        "accounts.google.com"
-        | "accounts.youtube.com"
-        | "consent.google.com"
-        | "consent.youtube.com"
-        | "accounts.spotify.com"
-        | "appleid.apple.com" => true,
-        // Google's own check that a person signs in, not a robot
-        "www.google.com" => ["/sorry", "/recaptcha", "/accounts", "/signin"]
-            .iter()
-            .any(|p| u.path().starts_with(p)),
-        _ => false,
-    }
-}
-
 /// The view is at this page already (the part after `#` aside)
 fn same_page(at: Option<&Url>, url: &Url) -> bool {
     at.is_some_and(|at| {
@@ -109,23 +51,12 @@ fn same_page(at: Option<&Url>, url: &Url) -> bool {
     })
 }
 
-/// Watch sites all speak https: a plain http address goes there instead
+/// A plain http address goes to https instead (the view only shows https)
 pub fn secure(mut u: Url) -> Url {
     if u.scheme() == "http" {
         let _ = u.set_scheme("https");
     }
     u
-}
-
-/// A page of one of the watch sites
-pub fn watch_site(u: &Url) -> bool {
-    let Some(host) = u.host_str() else {
-        return false;
-    };
-    let host = host.trim_end_matches('.').to_ascii_lowercase();
-    WATCH
-        .iter()
-        .any(|site| host == *site || host.strip_suffix(site).is_some_and(|h| h.ends_with('.')))
 }
 
 /// One view: the page's id for it, and when it was last hidden
@@ -326,13 +257,12 @@ pub fn show(app: &AppHandle, id: u32, url: &str, rect: Rect) -> Result<(), Strin
     let home = app_home(app);
     let url = secure(Url::parse(url).map_err(|_| "not a web address")?);
     let view = view_of(app, id);
-    // a watch site, or the page the view is on already (a sign-in page the
-    // site sent it to: shown again after a menu, never opened from here)
+    // a web page, or the page the view is on already
     let here = view
         .as_ref()
         .is_some_and(|v| same_page(v.url().ok().as_ref(), &url));
-    if !here && (!web_address(&url, &home) || !watch_site(&url)) {
-        return Err("not a watch site".into());
+    if !here && !web_address(&url, &home) {
+        return Err("not a web address".into());
     }
     let main = window::main_window(app).ok_or("no window")?;
 
@@ -407,11 +337,11 @@ pub fn show(app: &AppHandle, id: u32, url: &str, rect: Rect) -> Result<(), Strin
         .disable_drag_drop_handler()
         .zoom_hotkeys_enabled(true)
         .background_color(tauri::window::Color(0xFF, 0xFF, 0xFF, 0xFF))
-        // 5: watch sites only, over https. Anything else, the app's own
-        // address included, is only offered to the person: a page in the
-        // view never moves the app itself (a call or a draft would be lost)
+        // 5: web pages, over https. Anything else, the app's own address
+        // included, is only offered to the person: a page in the view never
+        // moves the app itself (a call or a draft would be lost)
         .on_navigation(move |u| {
-            if web_address(u, &nav_home) && (watch_site(u) || sign_in_page(u)) {
+            if web_address(u, &nav_home) {
                 if u.scheme() == "https" {
                     return true;
                 }
@@ -432,10 +362,10 @@ pub fn show(app: &AppHandle, id: u32, url: &str, rect: Rect) -> Result<(), Strin
             }
             false
         })
-        // 5: one link at a time: a pop-up of a watch site opens here
+        // 5: one link at a time: a pop-up opens here
         .on_new_window(move |u, _features| {
             let home = app_home(&pop_app);
-            if web_address(&u, &home) && watch_site(&u) {
+            if web_address(&u, &home) {
                 if let Some(view) = pop_app.get_webview_window(&pop_label) {
                     let _ = view.navigate(secure(u));
                 }
@@ -655,8 +585,8 @@ pub fn go(app: &AppHandle, id: u32, action: &str, url: Option<&str>) -> Result<(
         }
         "open" => {
             let url = secure(Url::parse(url.unwrap_or_default()).map_err(|_| "not a web address")?);
-            if !web_address(&url, &app_home(app)) || !watch_site(&url) {
-                return Err("not a watch site".into());
+            if !web_address(&url, &app_home(app)) {
+                return Err("not a web address".into());
             }
             view.navigate(url).map_err(|e| e.to_string())
         }
@@ -696,15 +626,6 @@ mod tests {
         assert!(!same_page(None, &u("https://kick.com/x")));
     }
 
-    #[test]
-    fn sign_in_pages_only() {
-        let s = |x: &str| sign_in_page(&Url::parse(x).unwrap());
-        assert!(s("https://accounts.google.com/ServiceLogin?x"));
-        assert!(s("https://www.google.com/sorry/index"));
-        assert!(!s("https://www.google.com/search?q=x"));
-        assert!(!s("https://google.com.evil.example/"));
-        assert!(!s("https://example.com/"));
-    }
 
     #[test]
     fn http_goes_to_https() {
@@ -713,19 +634,6 @@ mod tests {
         assert_eq!(u("https://kick.com/x"), "https://kick.com/x");
     }
 
-    #[test]
-    fn watch_sites_only() {
-        let w = |s: &str| watch_site(&Url::parse(s).unwrap());
-        assert!(w("https://www.youtube.com/watch?v=x"));
-        assert!(w("https://m.youtube.com/"));
-        assert!(w("https://kick.com/x"));
-        assert!(w("https://clips.twitch.tv/x"));
-        assert!(w("https://YOUTUBE.COM./"));
-        assert!(!w("https://youtube.com.evil.example/"));
-        assert!(!w("https://notyoutube.com/"));
-        assert!(!w("https://qq.com/"));
-        assert!(!w("https://example.com/"));
-    }
 
     #[test]
     fn page_pixels_to_screen_pixels() {
