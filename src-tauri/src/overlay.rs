@@ -754,6 +754,8 @@ impl Overlay {
     /// Stills of cameras and screens (a small JPEG each, a few a second):
     /// straight to the overlay's page, kept nowhere. Only the call's own
     /// tiles, only while a widget shows them, only JPEG data.
+    // the last step only exists on Windows
+    #[cfg_attr(not(windows), allow(clippy::needless_return))]
     pub fn frames(&self, frames: serde_json::Map<String, Value>) {
         let inner = self.inner.lock().unwrap();
         let (camera, screen) = inner.want;
@@ -799,7 +801,8 @@ impl Overlay {
         self.refresh_soon();
     }
 
-    /// The key was pressed: open, or back to the game
+    /// The key was pressed: open, or back to the game (the key is Windows only)
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub fn toggle(self: &Arc<Self>) {
         let open = !self.inner.lock().unwrap().open;
         self.set_open(open);

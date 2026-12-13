@@ -61,8 +61,9 @@
       "nsis": {
         "installMode": "currentUser",
         "displayLanguageSelector": false,
-        "languages": ["English", "Arabic", "German"],
-        "installerHooks": "./windows/hooks.nsh"
+        "languages": ["English", "Arabic", "German", "French", "Spanish", "Russian", "SimpChinese"],
+        "installerHooks": "./windows/hooks.nsh",
+        "template": "./windows/installer.nsi"
       },
       "wix": {
         "language": ["en-US", "de-DE"]
@@ -73,7 +74,13 @@
       "entitlements": "./Entitlements.plist",
       "infoPlist": "./Info.plist",
       "hardenedRuntime": true,
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "dmg": {
+        "background": "../assets/desktop/dmg-background.png",
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 170, "y": 180 },
+        "applicationFolderPosition": { "x": 490, "y": 180 }
+      }
     },
     "linux": {
       "deb": {

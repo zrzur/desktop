@@ -16,8 +16,9 @@
       "nsis": {
         "installMode": "currentUser",
         "displayLanguageSelector": false,
-        "languages": ["English", "Arabic", "German"],
-        "installerHooks": null
+        "languages": ["English", "Arabic", "German", "French", "Spanish", "Russian", "SimpChinese"],
+        "installerHooks": null,
+        "template": "./windows/installer.nsi"
       }
     }
   }
