@@ -359,7 +359,7 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
             if sign_in::is_start(u.as_str()) {
                 let app = nav_app.clone();
                 let (to, home) = (u.clone(), nav_home.clone());
-                let _ = nav_app.run_on_main_thread(move || sign_in::open(&app, to, home));
+                crate::later(&nav_app, move || sign_in::open(&app, to, home));
             } else {
                 open_outside(u);
             }
@@ -373,7 +373,7 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
             }
             if u.origin() == popup_home.origin() {
                 let h = popup_app.clone();
-                let _ = popup_app.run_on_main_thread(move || {
+                crate::later(&popup_app, move || {
                     if let Some(w) = main_window(&h) {
                         let _ = w.navigate(u);
                     }

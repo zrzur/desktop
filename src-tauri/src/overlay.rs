@@ -899,8 +899,10 @@ impl Overlay {
 
     /// Window work runs on the main thread
     fn refresh_soon(self: &Arc<Self>) {
+        // never inline: this is called from synchronous commands and page
+        // handlers, where making the window would hang (see `crate::later`)
         let me = self.clone();
-        let _ = self.app.run_on_main_thread(move || me.refresh());
+        crate::later(&self.app, move || me.refresh());
     }
 
     /// The sample call of the preview
@@ -1032,7 +1034,7 @@ impl Overlay {
                 match native::HotKey::start(&key, move || {
                     if let Some(me) = me.upgrade() {
                         let m = me.clone();
-                        let _ = me.app.run_on_main_thread(move || m.toggle());
+                        crate::later(&me.app, move || m.toggle());
                     }
                 }) {
                     Some(h) => inner.hotkey = Some((key, h)),

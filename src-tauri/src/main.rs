@@ -87,6 +87,22 @@ pub fn quit(app: &AppHandle) {
     app.exit(0);
 }
 
+/// Run `f` on the main thread in a turn of its own, never right now.
+///
+/// `run_on_main_thread` runs at once when it is called on the main thread,
+/// and much of this app is: synchronous commands, navigation and page-load
+/// handlers all run inside a WebView2 callback. Making a window there waits
+/// for WebView2, which answers nothing until that callback returns: the main
+/// thread then waits for ever and every command stops answering (turning on
+/// the overlay froze the app this way). Going through another thread puts
+/// `f` in the event loop's queue instead, after the callback.
+pub fn later(app: &AppHandle, f: impl FnOnce() + Send + 'static) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = app.run_on_main_thread(f);
+    });
+}
+
 /// Start again (a setting that needs it, an update). Not with the first
 /// start's `--hidden` (the system start) or link: the app would come back
 /// in the tray, which looks like a crash, or reopen an old link.
@@ -404,4 +420,26 @@ fn main() {
         RunEvent::Reopen { .. } => bring_back(app),
         _ => {}
     });
+}
+
+#[cfg(test)]
+mod tests {
+    /// Every task for the main thread goes through `later`: called inline
+    /// from a command or a page handler, one that makes a window hangs the app
+    #[test]
+    fn main_thread_tasks_wait_their_turn() {
+        for (name, src) in [
+            ("overlay.rs", include_str!("overlay.rs")),
+            ("window.rs", include_str!("window.rs")),
+            ("sign_in.rs", include_str!("sign_in.rs")),
+            ("toast.rs", include_str!("toast.rs")),
+            ("tray.rs", include_str!("tray.rs")),
+            ("commands.rs", include_str!("commands.rs")),
+        ] {
+            assert!(
+                !src.contains(".run_on_main_thread("),
+                "{name}: use crate::later instead of run_on_main_thread"
+            );
+        }
+    }
 }

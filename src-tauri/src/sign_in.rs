@@ -125,7 +125,7 @@ pub fn open(app: &AppHandle, address: Url, home: Url) {
             // back at Zrzur: finish in the main window
             let page = return_page(target.as_str(), &home);
             let app = back_app.clone();
-            let _ = back_app.run_on_main_thread(move || {
+            crate::later(&back_app, move || {
                 if let (Some(page), Some(main)) = (page, app.get_webview_window(crate::MAIN)) {
                     let _ = main.navigate(page);
                     crate::bring_back(&app);
