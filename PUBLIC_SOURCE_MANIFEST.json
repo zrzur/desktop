@@ -820,8 +820,8 @@
     },
     {
       "path": "src-tauri/src/browser.rs",
-      "sha256": "31c3190fc9fd7643332146ceba739ed1a51904f09ddc11c22c557200f9168e8d",
-      "bytes": 16359,
+      "sha256": "17b20d420e372be8551ae0cfee4b5062f3e8b867934bd5d390289f4bd35d858f",
+      "bytes": 26800,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -880,8 +880,8 @@
     },
     {
       "path": "src-tauri/src/overlay.rs",
-      "sha256": "9789c70db2e2dd81bbcdf36cd991e5ae0d8955d6115fe4b579ea46e47ac0edbf",
-      "bytes": 71219,
+      "sha256": "1d607f904ac4cdb19e9af238d18b9d505492f8bdb3a417bc953cd949cfb2508b",
+      "bytes": 71855,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -934,14 +934,14 @@
     },
     {
       "path": "src-tauri/src/webview.rs",
-      "sha256": "fdb24bb9fd5f2ed77c7154e146e6945efaa324d5cad55e5d752194c1de1b6b9b",
-      "bytes": 22617,
+      "sha256": "ca5d3bff58e4578694d2bb3a6067a3d6e35f9bf36ef3f29cb8404bc5d26375cf",
+      "bytes": 26418,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src-tauri/src/window.rs",
-      "sha256": "cf05d51cafcf692986700d9f0f5d399b7234b9f8117166ba21ba53c8677344dc",
-      "bytes": 22257,
+      "sha256": "695834fa491674d922eaf87f13fba65225c785fbf17ee76e8f555f452b00e41e",
+      "bytes": 22533,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -982,8 +982,8 @@
     },
     {
       "path": "src/bridge/browser.ts",
-      "sha256": "6a7f309c9f0ec84e4d3c6816caa7a776047c3beed1dd0aff27683ba61a4590ad",
-      "bytes": 2066,
+      "sha256": "76146cff21a3fc0fce3c614d9364f358fe161ed463b46605f9e05afa518dc68f",
+      "bytes": 2228,
       "category": "product-source-or-build-manifest"
     },
     {
