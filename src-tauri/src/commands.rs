@@ -97,6 +97,14 @@ pub fn window_close(window: WebviewWindow) {
     let _ = window.close();
 }
 
+/// A place of the app in a window of its own (proposal 0040). Async: a
+/// window is never built inside a call the main thread waits on (see
+/// `crate::later`)
+#[tauri::command]
+pub async fn window_open(app: AppHandle, path: String) -> Result<(), String> {
+    crate::side_window::open(&app, &path)
+}
+
 #[tauri::command]
 pub fn window_focus(app: AppHandle) {
     window::bring_back(&app);

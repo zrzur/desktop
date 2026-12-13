@@ -193,7 +193,7 @@ pub fn open_outside(u: &Url) {
 }
 
 /// Screens' work areas in logical pixels (as Electron measured them)
-fn areas(app: &AppHandle) -> (Vec<Area>, Option<Area>) {
+pub(crate) fn areas(app: &AppHandle) -> (Vec<Area>, Option<Area>) {
     let logical = |m: &tauri::Monitor| {
         let s = m.scale_factor();
         let r = m.work_area();

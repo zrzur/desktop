@@ -15,6 +15,7 @@ export type Command =
   | "window_drag"
   | "window_close"
   | "window_focus"
+  | "window_open"
   | "call_attention"
   | "set_badge_count"
   | "relaunch"

@@ -32,6 +32,7 @@ mod overlay;
 mod power;
 #[cfg(windows)]
 mod screen;
+mod side_window;
 mod sign_in;
 mod strings;
 #[cfg(windows)]
@@ -166,6 +167,7 @@ fn page_capability(home: &Url) -> CapabilityBuilder {
         "window-drag",
         "window-close",
         "window-focus",
+        "window-open",
         "call-attention",
         "set-badge-count",
         "relaunch",
@@ -260,6 +262,7 @@ fn main() {
             commands::window_drag,
             commands::window_close,
             commands::window_focus,
+            commands::window_open,
             commands::call_attention,
             commands::set_badge_count,
             commands::relaunch,
