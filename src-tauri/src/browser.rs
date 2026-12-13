@@ -626,14 +626,12 @@ mod tests {
         assert!(!same_page(None, &u("https://kick.com/x")));
     }
 
-
     #[test]
     fn http_goes_to_https() {
         let u = |s: &str| secure(Url::parse(s).unwrap()).to_string();
         assert_eq!(u("http://kick.com/x"), "https://kick.com/x");
         assert_eq!(u("https://kick.com/x"), "https://kick.com/x");
     }
-
 
     #[test]
     fn page_pixels_to_screen_pixels() {
