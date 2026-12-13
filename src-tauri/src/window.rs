@@ -246,6 +246,34 @@ pub fn browser_args(config: &crate::config::Config) -> String {
     .clone()
 }
 
+/// Windows' own title bar (the person turned Zrzur's off): dark like the
+/// app's ground, not white over it with Windows in light mode (Maher,
+/// 2026-12-13). Only the bar: the page keeps its own light or dark.
+#[cfg(windows)]
+fn dark_caption(w: &WebviewWindow) {
+    use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
+    let Ok(hwnd) = w.hwnd() else { return };
+    const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+    const DWMWA_CAPTION_COLOR: u32 = 35;
+    // COLORREF is 0x00BBGGRR: the app's ground, #0D0E16
+    let caption: u32 = 0x0016_0E0D;
+    let dark: u32 = 1;
+    for (attr, value) in [
+        (DWMWA_USE_IMMERSIVE_DARK_MODE, dark),
+        (DWMWA_CAPTION_COLOR, caption),
+    ] {
+        // SAFETY: our own window, a 4-byte value as the attribute wants
+        unsafe {
+            DwmSetWindowAttribute(
+                hwnd.0 as _,
+                attr,
+                &value as *const u32 as *const core::ffi::c_void,
+                4,
+            );
+        }
+    }
+}
+
 /// Windows: the small and the large icon, each drawn from the icon file in
 /// the program at its own size. Only the small one was set (from one large
 /// picture): Task Manager and Alt-Tab, which ask for the large one, showed
@@ -448,6 +476,10 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
     }
     #[cfg(windows)]
     set_window_icons(&window);
+    #[cfg(windows)]
+    if !config.custom_frame {
+        dark_caption(&window);
+    }
     webview::app_not_browser(&window);
     webview::answer_permissions(&window, origin);
     webview::no_address_check(&window);
