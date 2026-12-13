@@ -51,6 +51,9 @@ pub struct Config {
     pub overlay_key: String,
     /// New messages (direct and mentions) show over the game
     pub overlay_notifications: bool,
+    /// ...but not while Zrzur itself is open on another screen, where the
+    /// message is seen already (a streamer's tall screen beside the game)
+    pub overlay_quiet_beside: bool,
     /// Large pictures in the voice box
     pub overlay_big_avatars: bool,
     /// Names in the voice box: 0 always, 1 while speaking, 2 never
@@ -86,6 +89,7 @@ impl Default for Config {
             // Discord's key, which players already know
             overlay_key: "Shift+Backquote".into(),
             overlay_notifications: true,
+            overlay_quiet_beside: true,
             overlay_big_avatars: false,
             overlay_names: 0.0,
             overlay_widgets: Map::new(),
@@ -210,6 +214,7 @@ impl Config {
                     continue;
                 }
                 "overlayNotifications" => &mut self.overlay_notifications,
+                "overlayQuietBeside" => &mut self.overlay_quiet_beside,
                 "overlayBigAvatars" => &mut self.overlay_big_avatars,
                 "overlayNames" => {
                     if let Some(n) = value.as_f64().filter(|n| n.is_finite()) {
