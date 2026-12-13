@@ -802,8 +802,8 @@
     },
     {
       "path": "src-tauri/src/config.rs",
-      "sha256": "d72054a93efd43ebe9a5f6ff03f1bd1612ab53937f1a68fd35ddc6b9c7380263",
-      "bytes": 13769,
+      "sha256": "f5e4e82befc025945f9a4fe7d114cd7e2a11b838c847864336debfc45d9621ca",
+      "bytes": 14067,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -844,8 +844,8 @@
     },
     {
       "path": "src-tauri/src/overlay.rs",
-      "sha256": "cbd9ce6eb5259a37e4bcbfaa5c87bcbf232c67b1c21f04a1d316d736ff25a184",
-      "bytes": 68979,
+      "sha256": "9789c70db2e2dd81bbcdf36cd991e5ae0d8955d6115fe4b579ea46e47ac0edbf",
+      "bytes": 71219,
       "category": "product-source-or-build-manifest"
     },
     {
