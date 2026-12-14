@@ -10,6 +10,7 @@
  * itself.
  */
 import { activity, installActivity } from "./activity";
+import { browser, installBrowser } from "./browser";
 import { installConfig } from "./config";
 import { installFrame } from "./frame";
 import { expose, fire } from "./ipc";
@@ -47,6 +48,7 @@ function start(boot: Boot): void {
   installOverlay();
   installFrame(versions, config);
   installActivity();
+  installBrowser();
 
   expose("native", {
     versions: Object.freeze({
@@ -63,6 +65,10 @@ function start(boot: Boot): void {
     setBadgeCount: (count: number) => fire("set_badge_count", { count: Number(count) || 0 }),
     /** A notification was clicked: the window comes back and in front */
     focusWindow: () => fire("window_focus"),
+    /** A place of the app in a window of its own (proposal 0040) */
+    openWindow: (path: string) => fire("window_open", { path: String(path) }),
+    /** The browser inside the app (proposal 0041) */
+    browser,
     /** A call rings (true) or stopped ringing (false): the taskbar flashes */
     callAttention: (on: boolean) => fire("call_attention", { on: on === true }),
     /** Restart the app (after a setting that needs it) */

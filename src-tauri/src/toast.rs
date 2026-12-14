@@ -185,7 +185,7 @@ pub fn show(app: &AppHandle, n: Notice) {
     let _ = toast.Activated(&TypedEventHandler::new(move |_, _| {
         let h = app.clone();
         let script = script.clone();
-        let _ = app.run_on_main_thread(move || {
+        crate::later(&app, move || {
             crate::bring_back(&h);
             if let Some(w) = h.get_webview_window(crate::MAIN) {
                 let _ = w.eval(script);

@@ -75,7 +75,11 @@ fn cut_text(s: &str, n: usize) -> String {
 
 /// A picture's address: https only
 fn picture(s: &mut String) {
-    if !s.starts_with("https://") || s.len() > 2048 {
+    // a debug build also takes the local test server's pictures (the local
+    // stack serves them over http); a release build, https only
+    let local = cfg!(debug_assertions)
+        && (s.starts_with("http://127.0.0.1:") || s.starts_with("http://localhost:"));
+    if !(s.starts_with("https://") || local) || s.len() > 2048 {
         s.clear();
     }
 }
@@ -340,6 +344,8 @@ pub struct Settings {
     pub key: KeyBind,
     /// New messages over the game
     pub notifications: bool,
+    /// None of them while Zrzur is open on another screen
+    pub quiet_beside: bool,
     pub big_avatars: bool,
     /// 0 always, 1 while speaking, 2 never
     pub names: u8,
@@ -474,6 +480,7 @@ impl Settings {
                 .or_else(|| KeyBind::parse("Shift+Backquote"))
                 .expect("the default key is known"),
             notifications: c.overlay_notifications,
+            quiet_beside: c.overlay_quiet_beside,
             big_avatars: c.overlay_big_avatars,
             names: (c.overlay_names.round().clamp(0.0, 2.0)) as u8,
             widgets: Widgets::read(&Value::Object(c.overlay_widgets.clone())),
@@ -702,6 +709,14 @@ impl Overlay {
             if front.ours || !(front.full_screen || s.always) {
                 return;
             }
+            // Zrzur is open on another screen (a tall one beside the game):
+            // the message shows there, not twice
+            if s.quiet_beside
+                && crate::window::main_window(&self.app)
+                    .is_some_and(|w| beside(native::shown_on(&w), front.area))
+            {
+                return;
+            }
         }
         {
             let mut inner = self.inner.lock().unwrap();
@@ -889,6 +904,7 @@ impl Overlay {
             ),
             "keyLabel": s.key.label(),
             "notifications": s.notifications,
+            "quietBeside": s.quiet_beside,
             "bigAvatars": s.big_avatars,
             "names": s.names,
             "widgets": s.widgets.to_map(),
@@ -902,8 +918,10 @@ impl Overlay {
 
     /// Window work runs on the main thread
     fn refresh_soon(self: &Arc<Self>) {
+        // never inline: this is called from synchronous commands and page
+        // handlers, where making the window would hang (see `crate::later`)
         let me = self.clone();
-        let _ = self.app.run_on_main_thread(move || me.refresh());
+        crate::later(&self.app, move || me.refresh());
     }
 
     /// The sample call of the preview
@@ -1035,7 +1053,7 @@ impl Overlay {
                 match native::HotKey::start(&key, move || {
                     if let Some(me) = me.upgrade() {
                         let m = me.clone();
-                        let _ = me.app.run_on_main_thread(move || m.toggle());
+                        crate::later(&me.app, move || m.toggle());
                     }
                 }) {
                     Some(h) => inner.hotkey = Some((key, h)),
@@ -1314,6 +1332,13 @@ impl Overlay {
     }
 }
 
+/// Zrzur's window is on screen (`main`: its screen) and that is not the
+/// game's screen
+#[cfg(windows)]
+fn beside(main: Option<Area>, game: Option<Area>) -> bool {
+    matches!((main, game), (Some(m), Some(g)) if m != g)
+}
+
 /// A screen area in physical pixels
 #[cfg(windows)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1341,7 +1366,7 @@ mod native {
     use super::{Area, Front, KeyBind};
     use tauri::WebviewWindow;
     use windows_sys::Win32::Foundation::{HWND, RECT};
-    use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
+    use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DwmSetWindowAttribute};
     use windows_sys::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
@@ -1353,7 +1378,7 @@ mod native {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         AllowSetForegroundWindow, GetClassNameW, GetDesktopWindow, GetForegroundWindow,
         GetMessageW, GetShellWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
-        IsWindow, IsWindowVisible, IsZoomed, PostThreadMessageW, SetForegroundWindow,
+        IsIconic, IsWindow, IsWindowVisible, IsZoomed, PostThreadMessageW, SetForegroundWindow,
         SetWindowLongPtrW, SetWindowPos, ShowWindow, ASFW_ANY, GWL_EXSTYLE, GWL_STYLE,
         HWND_TOPMOST, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE,
         WM_HOTKEY, WM_QUIT, WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
@@ -1438,6 +1463,29 @@ mod native {
                 ShowWindow(hwnd, SW_HIDE);
             }
         }
+    }
+
+    /// The screen a window is seen on: none when it is hidden, minimised
+    /// or on another virtual desktop (cloaked)
+    pub fn shown_on(w: &WebviewWindow) -> Option<Area> {
+        let hwnd = hwnd(w)?;
+        unsafe {
+            if IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 {
+                return None;
+            }
+            const DWMWA_CLOAKED: u32 = 14;
+            let mut cloaked = 0u32;
+            let read = DwmGetWindowAttribute(
+                hwnd,
+                DWMWA_CLOAKED,
+                &mut cloaked as *mut u32 as *mut core::ffi::c_void,
+                4,
+            );
+            if read == 0 && cloaked != 0 {
+                return None;
+            }
+        }
+        monitor_area(hwnd)
     }
 
     /// Open: the keyboard comes here (the key's thread allowed it)
@@ -1716,6 +1764,7 @@ mod tests {
             corner: 0,
             key: KeyBind::parse("Shift+Backquote").unwrap(),
             notifications: true,
+            quiet_beside: true,
             big_avatars: false,
             names: 0,
             widgets: Widgets::default(),
@@ -1800,6 +1849,13 @@ mod tests {
         assert_eq!(c.people[0].avatar, "");
         assert_eq!(c.people[0].volume, 1.0);
         assert_eq!(c.people[1].avatar, "https://cdn.zrzur.com/avatars/x");
+        // the local test server's pictures: debug builds only
+        let mut local = "http://127.0.0.1:5267/avatars/a.svg".to_string();
+        picture(&mut local);
+        assert_eq!(local.is_empty(), !cfg!(debug_assertions));
+        let mut other = "http://example.com/a.png".to_string();
+        picture(&mut other);
+        assert!(other.is_empty());
         assert_eq!(c.people[1].volume, 3.0);
     }
 
@@ -1902,6 +1958,30 @@ mod tests {
                 json!({"type": "send", "channel": "c", "text": "hi\nthere"})
             ))
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn quiet_only_beside_the_game() {
+        let a = Area {
+            x: 0,
+            y: 0,
+            w: 1920,
+            h: 1080,
+        };
+        let b = Area {
+            x: 1920,
+            y: 0,
+            w: 1080,
+            h: 1920,
+        };
+        // Zrzur on the tall screen, the game on the main one
+        assert!(beside(Some(b), Some(a)));
+        // Zrzur behind the game on the same screen: the overlay shows it
+        assert!(!beside(Some(a), Some(a)));
+        // Zrzur hidden or minimised, or the game's screen unknown
+        assert!(!beside(None, Some(a)));
+        assert!(!beside(Some(b), None));
     }
 
     #[test]

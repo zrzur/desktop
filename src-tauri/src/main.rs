@@ -15,6 +15,7 @@
 
 mod activity;
 mod app_url;
+mod browser;
 // the taskbar number and the tray dot (macOS draws its own Dock badge)
 #[cfg(not(target_os = "macos"))]
 mod badge;
@@ -32,6 +33,7 @@ mod overlay;
 mod power;
 #[cfg(windows)]
 mod screen;
+mod side_window;
 mod sign_in;
 mod strings;
 #[cfg(windows)]
@@ -87,6 +89,22 @@ pub fn quit(app: &AppHandle) {
     app.exit(0);
 }
 
+/// Run `f` on the main thread in a turn of its own, never right now.
+///
+/// `run_on_main_thread` runs at once when it is called on the main thread,
+/// and much of this app is: synchronous commands, navigation and page-load
+/// handlers all run inside a WebView2 callback. Making a window there waits
+/// for WebView2, which answers nothing until that callback returns: the main
+/// thread then waits for ever and every command stops answering (turning on
+/// the overlay froze the app this way). Going through another thread puts
+/// `f` in the event loop's queue instead, after the callback.
+pub fn later(app: &AppHandle, f: impl FnOnce() + Send + 'static) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = app.run_on_main_thread(f);
+    });
+}
+
 /// Start again (a setting that needs it, an update). Not with the first
 /// start's `--hidden` (the system start) or link: the app would come back
 /// in the tray, which looks like a crash, or reopen an old link.
@@ -138,7 +156,9 @@ fn page_capability(home: &Url) -> CapabilityBuilder {
     let origin = home.origin().ascii_serialization();
     let mut cap = CapabilityBuilder::new("zrzur-app")
         .remote(format!("{origin}/*"))
-        .window(MAIN);
+        // the view named main, not the window: a browser view inside the
+        // main window (browser.rs) must never match (proposal 0041 §3)
+        .webview(MAIN);
     for cmd in [
         "config-get",
         "config-set",
@@ -150,6 +170,11 @@ fn page_capability(home: &Url) -> CapabilityBuilder {
         "window-drag",
         "window-close",
         "window-focus",
+        "window-open",
+        "browser-show",
+        "browser-hide",
+        "browser-close",
+        "browser-go",
         "call-attention",
         "set-badge-count",
         "relaunch",
@@ -233,6 +258,7 @@ fn main() {
             pending_link: Mutex::new(None),
         })
         .manage(updater::Pending::default())
+        .manage(browser::Browser::default())
         .invoke_handler(tauri::generate_handler![
             commands::config_get,
             commands::config_set,
@@ -244,6 +270,11 @@ fn main() {
             commands::window_drag,
             commands::window_close,
             commands::window_focus,
+            commands::window_open,
+            commands::browser_show,
+            commands::browser_hide,
+            commands::browser_close,
+            commands::browser_go,
             commands::call_attention,
             commands::set_badge_count,
             commands::relaunch,
@@ -370,9 +401,13 @@ fn main() {
                             quit(app);
                         }
                     }
-                    WindowEvent::Moved(_) => window::remember_place(&w),
+                    WindowEvent::Moved(_) => {
+                        window::remember_place(&w);
+                        browser::follow(app);
+                    }
                     WindowEvent::Resized(_) => {
                         window::remember_place(&w);
+                        browser::follow(app);
                         // minimised: as little memory as when hidden in the
                         // tray; back on screen: normal again
                         window::sync_memory(&w);
@@ -404,4 +439,26 @@ fn main() {
         RunEvent::Reopen { .. } => bring_back(app),
         _ => {}
     });
+}
+
+#[cfg(test)]
+mod tests {
+    /// Every task for the main thread goes through `later`: called inline
+    /// from a command or a page handler, one that makes a window hangs the app
+    #[test]
+    fn main_thread_tasks_wait_their_turn() {
+        for (name, src) in [
+            ("overlay.rs", include_str!("overlay.rs")),
+            ("window.rs", include_str!("window.rs")),
+            ("sign_in.rs", include_str!("sign_in.rs")),
+            ("toast.rs", include_str!("toast.rs")),
+            ("tray.rs", include_str!("tray.rs")),
+            ("commands.rs", include_str!("commands.rs")),
+        ] {
+            assert!(
+                !src.contains(".run_on_main_thread("),
+                "{name}: use crate::later instead of run_on_main_thread"
+            );
+        }
+    }
 }

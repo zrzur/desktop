@@ -30,12 +30,14 @@ pub fn bring_back(app: &AppHandle) {
         let _ = w.show();
         let _ = w.set_focus();
         sync_memory(&w);
+        crate::browser::stow(app, false);
     }
     tray::refresh(app);
 }
 
 pub fn hide_to_tray(w: &WebviewWindow) {
     let _ = w.hide();
+    crate::browser::stow(w.app_handle(), true);
     sync_memory(w);
     tray::refresh(w.app_handle());
 }
@@ -193,7 +195,7 @@ pub fn open_outside(u: &Url) {
 }
 
 /// Screens' work areas in logical pixels (as Electron measured them)
-fn areas(app: &AppHandle) -> (Vec<Area>, Option<Area>) {
+pub(crate) fn areas(app: &AppHandle) -> (Vec<Area>, Option<Area>) {
     let logical = |m: &tauri::Monitor| {
         let s = m.scale_factor();
         let r = m.work_area();
@@ -218,7 +220,9 @@ fn areas(app: &AppHandle) -> (Vec<Area>, Option<Area>) {
 /// shares one browser (WebView2 refuses a second one with other switches),
 /// so the overlay's window takes the same.
 ///
-/// The same switches wry uses by default; and, like the Electron app's
+/// The same switches wry uses by default, except SmartScreen: it stays on
+/// for the browser's views (proposal 0041), and the app's own views turn
+/// its address check off (`webview::no_address_check`). And, like the Electron app's
 /// `backgroundThrottling: false`, a hidden window keeps its timers: the
 /// gateway pings every 20 s, and Chromium slows hidden pages' timers to
 /// once a minute after 5 minutes (the connection would drop in the tray).
@@ -228,7 +232,7 @@ pub fn browser_args(config: &crate::config::Config) -> String {
     static ARGS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     ARGS.get_or_init(|| {
         let mut args = [
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,IntensiveWakeUpThrottling",
+            "--disable-features=msWebOOUI,msPdfOOUI,IntensiveWakeUpThrottling",
             "--disable-background-timer-throttling",
             "--disable-renderer-backgrounding",
             "--disable-backgrounding-occluded-windows",
@@ -240,6 +244,34 @@ pub fn browser_args(config: &crate::config::Config) -> String {
         args
     })
     .clone()
+}
+
+/// Windows' own title bar (the person turned Zrzur's off): dark like the
+/// app's ground, not white over it with Windows in light mode (Maher,
+/// 2026-12-13). Only the bar: the page keeps its own light or dark.
+#[cfg(windows)]
+fn dark_caption(w: &WebviewWindow) {
+    use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
+    let Ok(hwnd) = w.hwnd() else { return };
+    const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+    const DWMWA_CAPTION_COLOR: u32 = 35;
+    // COLORREF is 0x00BBGGRR: the app's ground, #0D0E16
+    let caption: u32 = 0x0016_0E0D;
+    let dark: u32 = 1;
+    for (attr, value) in [
+        (DWMWA_USE_IMMERSIVE_DARK_MODE, dark),
+        (DWMWA_CAPTION_COLOR, caption),
+    ] {
+        // SAFETY: our own window, a 4-byte value as the attribute wants
+        unsafe {
+            DwmSetWindowAttribute(
+                hwnd.0 as _,
+                attr,
+                &value as *const u32 as *const core::ffi::c_void,
+                4,
+            );
+        }
+    }
 }
 
 /// Windows: the small and the large icon, each drawn from the icon file in
@@ -359,7 +391,7 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
             if sign_in::is_start(u.as_str()) {
                 let app = nav_app.clone();
                 let (to, home) = (u.clone(), nav_home.clone());
-                let _ = nav_app.run_on_main_thread(move || sign_in::open(&app, to, home));
+                crate::later(&nav_app, move || sign_in::open(&app, to, home));
             } else {
                 open_outside(u);
             }
@@ -373,7 +405,7 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
             }
             if u.origin() == popup_home.origin() {
                 let h = popup_app.clone();
-                let _ = popup_app.run_on_main_thread(move || {
+                crate::later(&popup_app, move || {
                     if let Some(w) = main_window(&h) {
                         let _ = w.navigate(u);
                     }
@@ -397,6 +429,11 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
                     .try_state::<std::sync::Arc<crate::overlay::Overlay>>()
                 {
                     o.set_call(None);
+                }
+                // nor a video: the views belonged to the old page (they
+                // would play on, out of sight, with nothing to close them)
+                if w.label() == crate::MAIN {
+                    crate::browser::close_all(w.app_handle());
                 }
             }
             // the first page only: a later load (a reload after a crash,
@@ -439,8 +476,13 @@ pub fn create(app: &AppHandle, start: Option<Url>) -> tauri::Result<WebviewWindo
     }
     #[cfg(windows)]
     set_window_icons(&window);
+    #[cfg(windows)]
+    if !config.custom_frame {
+        dark_caption(&window);
+    }
     webview::app_not_browser(&window);
     webview::answer_permissions(&window, origin);
+    webview::no_address_check(&window);
     webview::enable_calls(&window);
     webview::recover_on_failure(&window);
     webview::follow_page_fullscreen(&window);
