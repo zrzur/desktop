@@ -22,6 +22,8 @@
   <a href="https://zrzur.cc/zrzur">Official server</a>
 </p>
 
+> **This is the earlier desktop app.** Since 27.0.0 the Zrzur app for Windows, macOS and Linux lives in [zrzur/native](https://github.com/zrzur/native). Its last version here is 26.5.0. For the newest app go to [zrzur.com/download](https://zrzur.com/download).
+
 ## What is this
 
 This repository is the desktop app of [Zrzur](https://zrzur.com), an open-source chat platform for friends and communities. It shows [Zrzur Web](https://github.com/zrzur/web) inside its own window, using the system's web view, and adds what a browser cannot. The app talks to the [backend](https://github.com/zrzur/backend) like every other Zrzur app; the phone app lives in [mobile](https://github.com/zrzur/mobile).
@@ -38,10 +40,10 @@ This repository is the desktop app of [Zrzur](https://zrzur.com), an open-source
 
 ## Download
 
-Installers for every system are at [zrzur.com/download](https://zrzur.com/download) and on [GitHub Releases](https://github.com/zrzur/desktop/releases), with SHA-256 checksums.
+The versions up to 26.5.0 are on [GitHub Releases](https://github.com/zrzur/desktop/releases), with SHA-256 checksums. Newer versions are in [native](https://github.com/zrzur/native/releases/latest).
 
 - The apps are not code-signed yet: Windows SmartScreen and macOS Gatekeeper ask before the first start.
-- There is no automatic update yet. New versions are downloaded from the same page.
+- There is no automatic update. The app that follows this one is in [native](https://github.com/zrzur/native).
 - Voice and video calls do not work on Linux yet, because the Linux system web view (WebKitGTK) has no WebRTC. Text chat does.
 
 ## Getting started
