@@ -443,7 +443,7 @@ pub fn set_muted(view: &tauri::Webview, muted: bool) {
 /// macOS and Linux: every video and sound of the page, muted
 #[cfg(not(windows))]
 pub fn set_muted(view: &tauri::Webview, muted: bool) {
-    let _ = view.eval(&format!(
+    let _ = view.eval(format!(
         "document.querySelectorAll('video,audio').forEach(m=>m.muted={muted})"
     ));
 }
