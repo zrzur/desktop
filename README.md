@@ -19,7 +19,9 @@
   <a href="https://zrzur.com/download">Download</a> ·
   <a href="https://app.zrzur.com">Open the app</a> ·
   <a href="https://developers.zrzur.com">Developers</a> ·
-  <a href="https://zrzur.cc/zrzur">Official server</a>
+  <a href="https://github.com/zrzur/desktop/releases">Every release</a> ·
+  <a href="https://zrzur.cc/zrzur">Official server</a> ·
+  <a href="https://github.com/zrzur">All projects</a>
 </p>
 
 > **This is the earlier desktop app.** Since 27.0.0 the Zrzur app for Windows, macOS and Linux lives in [zrzur/native](https://github.com/zrzur/native). Its last version here is 26.5.0. For the newest app go to [zrzur.com/download](https://zrzur.com/download).
