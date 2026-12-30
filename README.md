@@ -86,7 +86,25 @@ ZRZUR_DESKTOP_URL=http://localhost:5173 pnpm dev
 
 A blank window means the address cannot be reached.
 
-## What is inside
+## What is where
+
+| Folder or file | What it is |
+| --- | --- |
+| [`src-tauri/`](./src-tauri) | The app itself, in Rust |
+| [`src/`](./src) | The small script that connects the web page to the app |
+| [`assets/`](./assets) | Icons, the installer picture, and the Linux app entry |
+| [`test/`](./test) | Tests |
+| [`scripts/`](./scripts) | The list of Rust licences, and the check of published files |
+| [`docs/`](./docs) | The move from Electron to Tauri, licences, changes and releases |
+| [`.github/`](./.github) | Checks that run on GitHub, how to contribute, and how to report a security problem |
+| [`package.json`](./package.json), [`pnpm-workspace.yaml`](./pnpm-workspace.yaml), [`pnpm-lock.yaml`](./pnpm-lock.yaml) | The packages and their exact versions |
+| [`eslint.config.mjs`](./eslint.config.mjs), [`.prettierrc`](./.prettierrc), [`tsconfig.json`](./tsconfig.json), [`vite.bridge.config.ts`](./vite.bridge.config.ts) | Settings of the JavaScript tools |
+| [`RELEASE.json`](./RELEASE.json) | The version of this source |
+| [`PUBLIC_SOURCE_MANIFEST.json`](./PUBLIC_SOURCE_MANIFEST.json) | The list of reviewed files; `scripts/publication_guard.py` checks it |
+| [`CHANGELOG.md`](./CHANGELOG.md) | What changed in every version |
+| [`LICENSE`](./LICENSE), [`NOTICE`](./NOTICE) | The licence, and where the code comes from |
+
+### Good to know
 
 - Tauri 2: a Rust core in [`src-tauri/`](./src-tauri) and a small bridge script in [`src/bridge/`](./src/bridge) that gives the page `window.native`
 - App ID: `cc.zrzur.ZrzurDesktop`
@@ -97,16 +115,16 @@ A blank window means the address cannot be reached.
 
 - What changed: [CHANGELOG.md](./CHANGELOG.md). Installers and release notes: [GitHub Releases](https://github.com/zrzur/desktop/releases).
 - Zrzur products share one version in the form **YY.M.N**: the year (`26` is 2026), the release line within that year, and the release in that line. For example `26.4.0`. Pre-releases add `-beta.N`. Tags are `v` plus the version, such as `v26.4.0`.
-- The current version is in [`package.json`](./package.json) and [`RELEASE.json`](./RELEASE.json). [ZRZUR_RELEASE.md](./ZRZUR_RELEASE.md) lists the components of the release and its known limits.
+- The current version is in [`package.json`](./package.json) and [`RELEASE.json`](./RELEASE.json). [ZRZUR_RELEASE.md](./docs/ZRZUR_RELEASE.md) lists the components of the release and its known limits.
 - `main` is the released version; `beta` is what comes next. Installers are built in CI by the [Desktop builds](https://github.com/zrzur/desktop/actions/workflows/desktop-builds.yml) workflow.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) first. Open pull requests into `beta`, keep changes focused and keep the attribution. This project follows the [Code of Conduct](./CODE_OF_CONDUCT.md).
+Read [CONTRIBUTING.md](./.github/CONTRIBUTING.md) first. Open pull requests into `beta`, keep changes focused and keep the attribution. This project follows the [Code of Conduct](https://github.com/zrzur/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ## Security
 
-Do not open a public issue for a security problem. Follow [SECURITY.md](./SECURITY.md).
+Do not open a public issue for a security problem. Follow [SECURITY.md](./.github/SECURITY.md).
 
 ## License
 
@@ -114,7 +132,7 @@ Zrzur is an independent chat platform based on the open-source Stoat software (f
 
 - Licence: AGPL-3.0-only, see [LICENSE](./LICENSE).
 - Upstream: [stoatchat/for-desktop](https://github.com/stoatchat/for-desktop), basis tag `v1.5.4`.
-- Notices and changes: [NOTICE](./NOTICE), [MODIFICATIONS.md](./MODIFICATIONS.md), [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md).
+- Notices and changes: [NOTICE](./NOTICE), [MODIFICATIONS.md](./docs/MODIFICATIONS.md), [THIRD-PARTY-LICENSES.md](./docs/THIRD-PARTY-LICENSES.md).
 
 ## Links
 

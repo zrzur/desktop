@@ -9,6 +9,18 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": ".github/CONTRIBUTING.md",
+      "sha256": "74ade348625be324d78f4f781ebf12a610a8f825a273ab600197f86f1fb4a6a6",
+      "bytes": 2281,
+      "category": "reviewed-build-and-ci"
+    },
+    {
+      "path": ".github/SECURITY.md",
+      "sha256": "ee0f1be2a7b55c0bb6a60a0abef345e87ec1161325a1439597a0807d6cdad505",
+      "bytes": 1992,
+      "category": "reviewed-build-and-ci"
+    },
+    {
       "path": ".github/dependabot.yml",
       "sha256": "166d54f4cb32ca431ccb8dc29d60420c3ca722ffbf803cf1af9ae3d4f6507bbc",
       "bytes": 840,
@@ -28,14 +40,14 @@
     },
     {
       "path": ".github/workflows/source-check.yml",
-      "sha256": "1bce2c3ee8ddc43af177441f054814607ef333fe87b12bc8c025e7f6595d4a7f",
-      "bytes": 1109,
+      "sha256": "3ebe14dbeaa5c7ab1b05aa809431c91cc026632f46914b2433c6f89f1c1808f5",
+      "bytes": 1114,
       "category": "reviewed-build-and-ci"
     },
     {
       "path": ".gitignore",
-      "sha256": "cdbc152af4198dfec0bfb13e9b1ec88a31453cd25ffc42ddef2c9cf7754e7e9b",
-      "bytes": 1882,
+      "sha256": "259381eaea77419096dbd997354cb48d71b8edfe4e5b988a2b481b91d77f15a7",
+      "bytes": 1862,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -45,105 +57,15 @@
       "category": "product-source-or-build-manifest"
     },
     {
-      "path": ".mise/config.toml",
-      "sha256": "d69e7c3d89fac7fa9e51cc09c43a2441c0ec1b55bee773067c42a0f0eb7024b3",
-      "bytes": 151,
-      "category": "reviewed-build-and-ci"
-    },
-    {
-      "path": ".mise/tasks/assets/_default",
-      "sha256": "a0d3ff70ecb60f9206204fe310703d67d04d8af2886cb2efd064f4dfb74c9ab7",
-      "bytes": 164,
-      "category": "reviewed-build-and-ci"
-    },
-    {
-      "path": ".mise/tasks/assets/fallback",
-      "sha256": "8ea51e7c32462f888238bc3876c070d228a1eaad4ab6e52c805b59e4c922f4b9",
-      "bytes": 104,
-      "category": "reviewed-build-and-ci"
-    },
-    {
-      "path": ".mise/tasks/build/_default",
-      "sha256": "0a78ec4d2f5ce9e092a5832fd090ad6b5062987b1931a919b78f8bae77dc74d3",
-      "bytes": 99,
-      "category": "reviewed-build-and-ci"
-    },
-    {
-      "path": ".mise/tasks/dev/_default",
-      "sha256": "862939aeb08a62ddd2447c4e213e4f777d92671df11c3d5a016a1e181be8f5cd",
-      "bytes": 94,
-      "category": "reviewed-build-and-ci"
-    },
-    {
-      "path": ".mise/tasks/format/_default",
-      "sha256": "e603bb82e1fdb2af0baaa4d1c2f9a07278b709a5c594bd01238b904ac8dc4956",
-      "bytes": 83,
-      "category": "reviewed-build-and-ci"
-    },
-    {
-      "path": ".mise/tasks/format/fix",
-      "sha256": "e84f1b7806c677af41604984bdf816903657c997d06bffa3031fbaf7b8b26e8f",
-      "bytes": 85,
-      "category": "reviewed-build-and-ci"
-    },
-    {
-      "path": ".mise/tasks/install/frozen",
-      "sha256": "3f48caeb1842edca76a2b52f976ecf5fee6ad314a381f98abe796bcc9c47795f",
-      "bytes": 120,
-      "category": "reviewed-build-and-ci"
-    },
-    {
-      "path": ".mise/tasks/lint/_default",
-      "sha256": "a055e13516461e9bfa65d06fd4fc73079c6724ad4839867298256e8c0297c785",
-      "bytes": 88,
-      "category": "reviewed-build-and-ci"
-    },
-    {
-      "path": ".mise/tasks/lint/fix",
-      "sha256": "206688f6ed7dcea600fe553756957eb6329a48cd47c231f4f73d8f5a670415ec",
-      "bytes": 90,
-      "category": "reviewed-build-and-ci"
-    },
-    {
-      "path": ".mise/tasks/make/_default",
-      "sha256": "92f841bb9d2426179ab84eaa8fbcd820458f5549e874e54991d51ff3f55a67dc",
-      "bytes": 263,
-      "category": "reviewed-build-and-ci"
-    },
-    {
       "path": ".prettierrc",
       "sha256": "bc7ccbf592b8e887e0f53de2cab406d4eaaec5e49dbcaeef756eaf308088b377",
       "bytes": 261,
       "category": "product-source-or-build-manifest"
     },
     {
-      "path": ".release-please-manifest.json",
-      "sha256": "36fc59586b68bb4df5e5081e68660b810934c5724410cd7e931849d88e6fee32",
-      "bytes": 18,
-      "category": "product-source-or-build-manifest"
-    },
-    {
-      "path": ".vscode/settings.json",
-      "sha256": "32391e4aaeabc6b2a7fe6dfb2e23995df00babc5942e5b2f172895e4745595e0",
-      "bytes": 520,
-      "category": "product-source-or-build-manifest"
-    },
-    {
       "path": "CHANGELOG.md",
-      "sha256": "a89e156cc68463a1ee36ff2393a59f9bd70143adc6032faf021e8ddab14b11c1",
-      "bytes": 26679,
-      "category": "public-documentation"
-    },
-    {
-      "path": "CODE_OF_CONDUCT.md",
-      "sha256": "7e96e46b4b380023870b57578c9c6615b7068bc821923a6fff1bb51cbfa50ab2",
-      "bytes": 4955,
-      "category": "public-documentation"
-    },
-    {
-      "path": "CONTRIBUTING.md",
-      "sha256": "ea74efe678bdec135ea44c8944431a239aed5cbb5bab98f97069a748bf6636fa",
-      "bytes": 2238,
+      "sha256": "b54fead0823ff66dd4d37201aabc7177feeff03802be7518843e5d3675176b02",
+      "bytes": 27003,
       "category": "public-documentation"
     },
     {
@@ -153,27 +75,15 @@
       "category": "license-and-attribution"
     },
     {
-      "path": "MODIFICATIONS.md",
-      "sha256": "6dbab25516e5d70fb1071a80752fcfed6f68b842933f1680d2922cb51558b543",
-      "bytes": 1186,
-      "category": "public-documentation"
-    },
-    {
       "path": "NOTICE",
-      "sha256": "fc1e4c8cfceeca9b8199d96150794bdbe817fa88a38ff3b4c53d1f4dee151025",
-      "bytes": 1517,
+      "sha256": "b5b42c6d5bb46baa728422ee7b2410ea8c67a9f269ca1fc98cd545c1cf88ec77",
+      "bytes": 1522,
       "category": "license-and-attribution"
     },
     {
-      "path": "PUBLICATION_POLICY.md",
-      "sha256": "574896cf57512020bf0cc7118a07319cfe33a8c22fba04c19eddd3be7ddee8d3",
-      "bytes": 1319,
-      "category": "public-documentation"
-    },
-    {
       "path": "README.md",
-      "sha256": "09ee852481ba7bb7230e891bbcdaf5d5a864ba7a2db09f0a089c7328b26cc7a2",
-      "bytes": 7066,
+      "sha256": "ad3f2d76b10b9af6cb5673987cc19c0d1dabc424d39a880311dbcf8c3dd61f50",
+      "bytes": 8472,
       "category": "public-documentation"
     },
     {
@@ -181,24 +91,6 @@
       "sha256": "3cdc1c7b21277f029a1c79ebfeea3ec9ffad176bccac9afb1428a8efab0d56d6",
       "bytes": 285,
       "category": "product-source-or-build-manifest"
-    },
-    {
-      "path": "SECURITY.md",
-      "sha256": "ee0f1be2a7b55c0bb6a60a0abef345e87ec1161325a1439597a0807d6cdad505",
-      "bytes": 1992,
-      "category": "public-documentation"
-    },
-    {
-      "path": "THIRD-PARTY-LICENSES.md",
-      "sha256": "21f0da702b2360a512f0644d1abf47119e6a179cf603079c7a70ab9aae4b4249",
-      "bytes": 24957,
-      "category": "license-and-attribution"
-    },
-    {
-      "path": "ZRZUR_RELEASE.md",
-      "sha256": "5bf61738e01df837158f61daca6a02bd0755f396d9a6ea2cea9ffad1c3d448c6",
-      "bytes": 1957,
-      "category": "public-documentation"
     },
     {
       "path": "assets/desktop/dmg-background.png",
@@ -291,6 +183,18 @@
       "category": "reviewed-product-asset"
     },
     {
+      "path": "assets/linux/cc.zrzur.ZrzurDesktop.desktop",
+      "sha256": "85741231fb36e4a179665454db08561e796ad1da6758313831ebe1da178ab94d",
+      "bytes": 325,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/linux/cc.zrzur.ZrzurDesktop.metainfo.xml",
+      "sha256": "786a2375d79ea86c8dc169b7cb536bf5cc1fdfa27d15b5a89987548bb86647d8",
+      "bytes": 1089,
+      "category": "reviewed-product-asset"
+    },
+    {
       "path": "assets/startup/README.md",
       "sha256": "418c3144a0e0ef03ca74371be3e365be47bc7acecd912adce8778e35c6697928",
       "bytes": 1601,
@@ -357,39 +261,39 @@
       "category": "reviewed-product-asset"
     },
     {
-      "path": "cc.zrzur.ZrzurDesktop.desktop",
-      "sha256": "85741231fb36e4a179665454db08561e796ad1da6758313831ebe1da178ab94d",
-      "bytes": 325,
-      "category": "product-source-or-build-manifest"
-    },
-    {
-      "path": "cc.zrzur.ZrzurDesktop.metainfo.xml",
-      "sha256": "786a2375d79ea86c8dc169b7cb536bf5cc1fdfa27d15b5a89987548bb86647d8",
-      "bytes": 1089,
-      "category": "product-source-or-build-manifest"
-    },
-    {
       "path": "docs/MIGRATION-TAURI.md",
       "sha256": "506990dbf655e3e250409f5ba7439b5b7b78213b84b894d0ae774d9133e25386",
       "bytes": 14558,
       "category": "public-documentation"
     },
     {
+      "path": "docs/MODIFICATIONS.md",
+      "sha256": "6dbab25516e5d70fb1071a80752fcfed6f68b842933f1680d2922cb51558b543",
+      "bytes": 1186,
+      "category": "public-documentation"
+    },
+    {
+      "path": "docs/PUBLICATION_POLICY.md",
+      "sha256": "574896cf57512020bf0cc7118a07319cfe33a8c22fba04c19eddd3be7ddee8d3",
+      "bytes": 1319,
+      "category": "public-documentation"
+    },
+    {
+      "path": "docs/THIRD-PARTY-LICENSES.md",
+      "sha256": "21f0da702b2360a512f0644d1abf47119e6a179cf603079c7a70ab9aae4b4249",
+      "bytes": 24957,
+      "category": "license-and-attribution"
+    },
+    {
+      "path": "docs/ZRZUR_RELEASE.md",
+      "sha256": "5bf61738e01df837158f61daca6a02bd0755f396d9a6ea2cea9ffad1c3d448c6",
+      "bytes": 1957,
+      "category": "public-documentation"
+    },
+    {
       "path": "eslint.config.mjs",
       "sha256": "8412294ccf8900550278bc49c36adf553208f0bd2986e70aa01f8d8ce2444249",
       "bytes": 984,
-      "category": "product-source-or-build-manifest"
-    },
-    {
-      "path": "flake.lock",
-      "sha256": "a6ebf1a9755a76ba76b547bd4ec580fa3e8604617a40d43f148fbe0d77e09920",
-      "bytes": 616,
-      "category": "product-source-or-build-manifest"
-    },
-    {
-      "path": "flake.nix",
-      "sha256": "95f71b96d26aa75b60894c9fb2c30d4e03cebb8b7023356d6c37586f24ef8d3f",
-      "bytes": 729,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -408,12 +312,6 @@
       "path": "pnpm-workspace.yaml",
       "sha256": "b790a533e957f9815c6a9a473d4a6716985f7c6d742769e04e099876682e8493",
       "bytes": 177,
-      "category": "product-source-or-build-manifest"
-    },
-    {
-      "path": "release-please-config.json",
-      "sha256": "970a2250bf762c3a6b82ce427af41dd329b589a2afcef03b9261513aab8f682c",
-      "bytes": 384,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -1066,8 +964,8 @@
     },
     {
       "path": "test/identity.test.mjs",
-      "sha256": "6a0f5424a9e78048f73c4c81a097fe38440525148a8adf67d390fad68d0efb46",
-      "bytes": 1575,
+      "sha256": "9f3d4e5bcea46b653340e910d465526bcc404d4d870cd47b53ad74f7c83e21a3",
+      "bytes": 1601,
       "category": "synthetic-test-source-or-fixture"
     },
     {
