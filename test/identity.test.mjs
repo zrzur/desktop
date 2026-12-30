@@ -7,7 +7,7 @@ const HOMEPAGE = "https://zrzur.com";
 const read = (file) => readFileSync(file, "utf8").trimStart();
 
 test("AppStream metainfo names zrzur.com as the homepage", () => {
-  const xml = read("cc.zrzur.ZrzurDesktop.metainfo.xml");
+  const xml = read("assets/linux/cc.zrzur.ZrzurDesktop.metainfo.xml");
   assert.match(xml, /<url type="homepage">https:\/\/zrzur\.com<\/url>/);
   assert.doesNotMatch(xml, /zrzur\.cc/);
 });
@@ -34,7 +34,7 @@ test("desktop identity carries no retired spelling", () => {
     "src-tauri/tauri.conf.json",
     "src-tauri/Cargo.toml",
     "src-tauri/pages/strings.json",
-    "cc.zrzur.ZrzurDesktop.desktop",
+    "assets/linux/cc.zrzur.ZrzurDesktop.desktop",
     "package.json",
   ]) {
     assert.doesNotMatch(read(file), /zarzou?r|zarzoor/i, file);

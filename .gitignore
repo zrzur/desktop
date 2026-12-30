@@ -133,7 +133,6 @@ assets-tmp/
 
 
 # keep tracked task/build-script folders (generic build/ rule above is for outputs)
-!.mise/tasks/build/
 !.github/build/
 CLAUDE.local.md
 screenshots/

@@ -4,6 +4,10 @@ All notable changes to Zrzur Desktop are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- The repository's front page is shorter and its README says what is where: documents are in `docs/`, how to contribute and the security policy in `.github/`, the Linux app entry in `assets/linux`. Unused files of the original project are gone (release-please, Nix, mise tasks of the Electron app, `.vscode`).
+
 ## [26.5.0] - 2026-12-12
 
 ### Added
